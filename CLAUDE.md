@@ -33,7 +33,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 
 | Bagian | Isi |
 |---|---|
-| `<style>` | Variabel warna di `:root`, gaya login, header, kartu statistik, form admin, tabel, detail, pagination, breakpoint `1100px` dan `800px` |
+| `<style>` | Token tema Cloud Dancer & Slate di `:root`, gaya login, header, kartu statistik, form admin, tabel, detail, pagination, breakpoint `1100px` dan `800px` |
 | `#loginPage` | Form email/password |
 | `#mainApp` | Header (logo, judul, badge peran, Logout, jam), `#statsArea`, `#adminForms`, filter, `#mainTable`, `#pagination` |
 | `SUPABASE CONFIG` | `SUPABASE_URL`, `SUPABASE_ANON_KEY` (kunci *publishable*, memang boleh publik), client dengan sesi di `sessionStorage` |
@@ -97,14 +97,20 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 - Setelah perubahan data, panggil `await loadData()` agar tampilan sinkron.
 
 ### Tampilan UI
-- Warna lewat variabel CSS di `:root`: `--navy` (#1e4663, utama), `--navy-dark`, `--gold` (#f0a500, aksen), `--green` (#2c7a4d, sukses/tambah), `--red` (#c0392b, hapus/terlambat), `--line`, `--muted`, `--bg-soft`. Jangan menambah warna baru tanpa alasan.
+- **Tema: Cloud Dancer & Slate Minimalist (mode terang).** Kanvas putih gading, tipografi dan garis batas abu-abu kebiruan (slate), tata letak kartu ala bento grid (setiap bagian adalah kartu bergaris tipis di atas kanvas, tanpa bayangan tebal).
+- Semua warna lewat variabel CSS di `:root`; **jangan menulis kode warna langsung** di CSS, atribut `style`, atau JavaScript (gunakan kelas, mis. `.role-badge.admin`).
+  - Kanvas & permukaan: `--canvas` (#f0eee9, latar halaman), `--surface` (#faf9f6, kartu), `--surface-sunken` (#f4f2ed, area dalam kartu/header tabel).
+  - Slate: `--ink` (#1e293b, judul/teks utama), `--slate` (#334155, tombol utama), `--slate-hover`, `--muted` (#5b6678, teks sekunder/label), `--line` (garis kartu), `--line-soft` (garis antarbaris), `--focus` (cincin fokus).
+  - Status (diredam): `--ok`/`--ok-bg`, `--warn`/`--warn-bg`, `--bad`/`--bad-bg`, `--idle`/`--idle-bg`.
+  - Jangan menambah warna baru tanpa alasan; warna cerah hanya dari logo.
+- Kontras teks minimal 4.5:1 (WCAG AA) di semua latar (`--surface`, `--canvas`, `--surface-sunken`, latar badge). Cek ulang bila mengubah warna.
 - Status memakai kelas badge yang sudah ada: `status-belum`, `status-proses`, `status-terlambat`, `status-selesai`.
-- Tombol: `.btn .btn-green` (tambah), `.btn .btn-navy` (aksi umum), `.detail-btn`, `.hapus-btn` / `.hapus-pengajuan-btn` (merah).
-- Kartu: `.stat-card` (statistik), `.form-tambah` (form admin dengan `<h3>` + `.field` berlabel).
+- Tombol: `.btn .btn-green` (aksi utama/tambah, isi slate), `.btn .btn-navy` (aksi sekunder, bergaris), `.detail-btn`, `.hapus-btn` / `.hapus-pengajuan-btn` (bergaris merah redam). Nama kelas lama dipertahankan agar markup tidak berubah.
+- Kartu bento: `.header`, `.stat-card` (garis warna tipis di atas menandai status), `.form-tambah` (form admin dengan `<h3>` + `.field` berlabel), `.filter-bar`, `.table-wrap`. Jarak antarkartu diatur `gap` di `.app-container`.
 - Setiap input form wajib punya `<label>`.
 - Ikon memakai emoji (🏢 📄 ⏳ ⚠️ ✅ 📊 🗑 📋), konsisten dengan yang ada.
 - Responsif: cek di lebar ≥1100px, 800–1100px, dan HP (±390px). Di HP kolom `.col-status` disembunyikan dan tabel aktivitas bisa digeser ke samping.
-- Pertahankan identitas visual PLN (navy + kuning) dan kedua logo di header.
+- Identitas PLN ditampilkan lewat logo (PLN dan Danantara di header, PLN di halaman login); palet aplikasi tetap netral slate.
 
 ### Pengujian
 - Tidak ada test suite di repositori. Uji perubahan dengan membuka `index.html` di browser.
