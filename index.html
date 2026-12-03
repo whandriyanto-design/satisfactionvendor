@@ -172,6 +172,7 @@
         .update-ctrl button { background: var(--slate); color: #fff; border: none; border-radius: 7px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
         .update-ctrl button:hover { background: var(--slate-hover); }
         .timer-late { color: var(--bad); font-weight: 600; }
+        .waktu-selesai { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); cursor: help; }
 
         /* ---------- Footer hak cipta ---------- */
         .app-footer { margin-top: auto; text-align: right; font-size: 12px; color: var(--muted); padding: 10px 4px 4px; border-top: 1px solid var(--line); letter-spacing: 0.01em; }
@@ -366,6 +367,9 @@
     let perusahaanList = [];
     let semuaPengajuan = [];
     let currentPage = 1;
+    // true bila kolom pengajuan.finish_times sudah ada di Supabase (lihat supabase/tambah_finish_times.sql).
+    // Selama kolom belum ada, aplikasi tetap berjalan tanpa mencatat waktu selesai.
+    let kolomFinishTersedia = false;
     const openDetails = new Set(); // detail perusahaan yang sedang dibuka, agar tetap terbuka setelah data dimuat ulang
     const ITEMS_PER_PAGE = 15;
     const JENIS_MAP = { skso: "SKSO", spso: "SPSO", skkp: "SKKP", skpv: "SKPV" };
@@ -376,6 +380,19 @@
         return String(value ?? "")
             .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    // Array waktu selesai per aktivitas; data lama/tanpa kolom dianggap belum tercatat
+    function finishTimesOf(pg) {
+        return Array.isArray(pg.finish_times) ? pg.finish_times : Array(aktivitasList.length).fill(null);
+    }
+
+    // Format waktu selesai mm/dd/yy menurut zona waktu perangkat (WIB untuk pengguna di Jawa)
+    function formatTanggalSelesai(iso) {
+        const d = new Date(iso);
+        if (isNaN(d)) return "-";
+        const pad = n => String(n).padStart(2, "0");
+        return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${pad(d.getFullYear() % 100)}`;
     }
 
     // Tanggal hari ini (YYYY-MM-DD) menurut zona waktu perangkat, bukan UTC
@@ -571,6 +588,7 @@
         }
         perusahaanList = perusahaanRes.data || [];
         semuaPengajuan = pengajuanRes.data || [];
+        kolomFinishTersedia = semuaPengajuan.some(pg => "finish_times" in pg);
         updateDropdown();
         renderTable();
     }
@@ -600,6 +618,7 @@
             tgl_pengajuan: tglPengajuan || todayLocal(),
             statuses: ["belum","belum","belum","belum","belum","belum"],
             start_times: [null,null,null,null,null,null],
+            ...(kolomFinishTersedia ? { finish_times: Array(aktivitasList.length).fill(null) } : {}),
             nomor_surat_balasan: null
         }]);
         if (error) { alert("Error: " + error.message); return; }
@@ -615,16 +634,19 @@
         
         let statuses = [...p.statuses];
         let startTimes = [...p.start_times];
+        let finishTimes = [...finishTimesOf(p)];
         
         if (!canUpdateStatus(aktivitasList[idx], statuses, idx, newStatus)) return;
         
         if (newStatus === "belum") startTimes[idx] = null;
         if (newStatus === "proses") startTimes[idx] = new Date().toISOString();
+        // Waktu selesai dicatat saat status menjadi "selesai"; dihapus bila dikembalikan ke belum/proses
+        finishTimes[idx] = newStatus === "selesai" ? new Date().toISOString() : null;
         statuses[idx] = newStatus;
         
         // Cek konflik: pastikan data di database masih sama dengan yang sedang dilihat admin ini
         const { data: terbaru, error: cekError } = await supabaseClient
-            .from('pengajuan').select('statuses, start_times, nomor_surat_balasan').eq('id', pengajuanId).maybeSingle();
+            .from('pengajuan').select('*').eq('id', pengajuanId).maybeSingle();
         if (cekError) {
             if (await handleAuthError(cekError)) return;
             alert("Error: " + cekError.message); return;
@@ -635,12 +657,14 @@
         }
         if (JSON.stringify(terbaru.statuses) !== JSON.stringify(p.statuses) ||
             JSON.stringify(terbaru.start_times) !== JSON.stringify(p.start_times) ||
+            JSON.stringify(finishTimesOf(terbaru)) !== JSON.stringify(finishTimesOf(p)) ||
             (terbaru.nomor_surat_balasan ?? null) !== (p.nomor_surat_balasan ?? null)) {
             alert("⚠️ Pengajuan ini baru saja diubah oleh admin lain.\n\nData dimuat ulang. Periksa statusnya lalu ulangi perubahan Anda bila masih diperlukan.");
             await loadData(); return;
         }
 
         const perubahan = { statuses, start_times: startTimes };
+        if (kolomFinishTersedia || "finish_times" in terbaru) perubahan.finish_times = finishTimes;
 
         // Aktivitas 5 (Sent a letter to Vendor) wajib disertai Nomor Surat Balasan.
         // Nomor surat disimpan bersamaan dengan status dalam satu update.
@@ -863,9 +887,10 @@
                         ${userRole === "admin" ? `<button class="hapus-pengajuan-btn" onclick="hapusPengajuan(${Number(pg.id)})">🗑 Hapus</button>` : ''}
                     </span>
                 </div>
-                <div class="aktivitas-table"><table><tr><th>Aktivitas</th><th>Status</th><th>Sisa Waktu</th>${userRole === "admin" ? '<th>Update</th>' : ''}</tr>`;
+                <div class="aktivitas-table"><table><tr><th>Aktivitas</th><th>Status</th><th>Sisa Waktu</th><th>Waktu Selesai</th>${userRole === "admin" ? '<th>Update</th>' : ''}</tr>`;
             
-            for (let a = 0; a < 6; a++) {
+            const waktuSelesai = finishTimesOf(pg);
+            for (let a = 0; a < aktivitasList.length; a++) {
                 const status = pg.statuses[a];
                 let timerHtml = "-";
                 let isTerlambat = false;
@@ -877,6 +902,12 @@
                 } else if (status === "selesai") {
                     timerHtml = "✅ Selesai";
                 }
+                let selesaiHtml = "-";
+                if (status === "selesai") {
+                    selesaiHtml = waktuSelesai[a]
+                        ? `<span class="waktu-selesai" title="${esc(new Date(waktuSelesai[a]).toLocaleString('id-ID'))}">${formatTanggalSelesai(waktuSelesai[a])}</span>`
+                        : `<span class="muted" title="Diselesaikan sebelum waktu penyelesaian mulai dicatat">Tidak tercatat</span>`;
+                }
                 const statusText = status === "belum" ? "Belum" : (status === "proses" ? "Proses" : "Selesai");
                 let cls = status === "belum" ? "status-belum" : (status === "proses" ? "status-proses" : "status-selesai");
                 if (status === "proses" && isTerlambat) cls = "status-terlambat";
@@ -884,7 +915,8 @@
                 html += `<tr>
                     <td>${a+1}. ${aktivitasList[a]}</td>
                     <td><span class="status-badge ${cls}">${statusText}</span></td>
-                    <td${isTerlambat ? ' class="timer-late"' : ''}>${timerHtml}</td>`;
+                    <td${isTerlambat ? ' class="timer-late"' : ''}>${timerHtml}</td>
+                    <td>${selesaiHtml}</td>`;
                 
                 if (userRole === "admin") {
                     html += `<td><div class="update-ctrl">

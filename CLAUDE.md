@@ -21,7 +21,8 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 ```
 ├── index.html                 Seluruh aplikasi: CSS, markup, dan JavaScript
 ├── supabase/
-│   └── rls_policies.sql       Kebijakan RLS + fungsi public.is_admin() (dijalankan manual di Supabase)
+│   ├── rls_policies.sql       Kebijakan RLS + fungsi public.is_admin() (dijalankan manual di Supabase)
+│   └── tambah_finish_times.sql  Menambah kolom pengajuan.finish_times (dijalankan manual di Supabase)
 ├── logo-pln.png               Logo PLN (login & header) — 664 KB, perlu diperkecil
 ├── logo_danan.png             Logo Danantara (header)
 ├── logo-tambahan.png          TIDAK dipakai di kode
@@ -38,7 +39,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | `#mainApp` | Header (logo, judul, badge peran, Logout, jam), `#statsArea`, `#adminForms`, filter, `#mainTable`, `#pagination` |
 | `SUPABASE CONFIG` | `SUPABASE_URL`, `SUPABASE_ANON_KEY` (kunci *publishable*, memang boleh publik), client dengan sesi di `sessionStorage` |
 | Konstanta | `DURASI_JAM` (batas jam per aktivitas), `aktivitasList` (6 aktivitas), `ITEMS_PER_PAGE`, `JENIS_MAP` |
-| `HELPER` | `esc()` (escape HTML), `todayLocal()` (tanggal lokal YYYY-MM-DD), `formatSisaWaktu()` |
+| `HELPER` | `esc()` (escape HTML), `finishTimesOf()`, `formatTanggalSelesai()` (mm/dd/yy lokal), `todayLocal()` (tanggal lokal YYYY-MM-DD), `formatSisaWaktu()` |
 | Autentikasi | `doLogin`, `startSession`, `sessionExpired`, `handleAuthError`, `showMainApp`, `logout`, `updateUIByRole`, `checkAdmin` |
 | `VALIDASI URUTAN` | `isPreviousStepCompleted`, `canUpdateStatus` |
 | `FUNGSI SUPABASE` | `loadData`, `tambahPerusahaan`, `tambahPengajuan`, `updateStatus`, `hapusPengajuan`, `hapusPerusahaan` |
@@ -50,16 +51,18 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | Tabel | Kolom penting |
 |---|---|
 | `perusahaan` | `id`, `nama` |
-| `pengajuan` | `id`, `perusahaan_id` → `perusahaan.id`, `nomor_registrasi`, `jenis_surat`, `tgl_pengajuan`, `statuses` (array 6 elemen: `belum`/`proses`/`selesai`), `start_times` (array 6 elemen ISO timestamp atau `null`), `nomor_surat_balasan` |
+| `pengajuan` | `id`, `perusahaan_id` → `perusahaan.id`, `nomor_registrasi`, `jenis_surat`, `tgl_pengajuan`, `statuses` (array 6 elemen: `belum`/`proses`/`selesai`), `start_times` (array 6 elemen ISO timestamp atau `null`), `finish_times` (array 6 elemen: waktu aktivitas diselesaikan atau `null`; tipenya sama dengan `start_times`), `nomor_surat_balasan` |
 | `user_roles` | `user_id` (uuid = `auth.users.id`), `role` (`'admin'`; selain itu dianggap viewer) |
 
 ### Alur bisnis
 
 1. Setiap pengajuan melewati 6 aktivitas **berurutan** (`aktivitasList`). Tiap aktivitas: Belum → Proses → Selesai.
 2. Saat aktivitas mulai "proses", waktu mulai disimpan di `start_times[i]`. Lewat dari `DURASI_JAM[i]` jam → status Terlambat.
-3. Aktivitas ke-5 ("Sent a letter to Vendor") hanya bisa diselesaikan bila **Nomor Surat Balasan** diisi; nomor surat dan status disimpan dalam **satu** update.
-4. "Belum" hanya boleh dipilih bila semua aktivitas sesudahnya masih "Belum".
-5. Status perusahaan diturunkan dari pengajuannya: ada terlambat → "Ada terlambat"; ada proses → "Sedang proses"; semua selesai → "Semua selesai".
+3. Saat admin menekan Update dengan status "selesai", waktu saat itu disimpan di `finish_times[i]` dan ditampilkan di kolom **Waktu Selesai** dengan format `mm/dd/yy` (zona waktu perangkat; tooltip berisi tanggal & jam lengkap). Bila aktivitas dikembalikan ke "belum"/"proses", `finish_times[i]` dikosongkan. Aktivitas yang selesai sebelum kolom ini ada tampil "Tidak tercatat".
+   - Aplikasi mendeteksi kolom lewat `kolomFinishTersedia` (diisi di `loadData`). Selama kolom belum ada di database, `finish_times` tidak dikirim saat insert/update sehingga aplikasi tetap berjalan.
+4. Aktivitas ke-5 ("Sent a letter to Vendor") hanya bisa diselesaikan bila **Nomor Surat Balasan** diisi; nomor surat dan status disimpan dalam **satu** update.
+5. "Belum" hanya boleh dipilih bila semua aktivitas sesudahnya masih "Belum".
+6. Status perusahaan diturunkan dari pengajuannya: ada terlambat → "Ada terlambat"; ada proses → "Sedang proses"; semua selesai → "Semua selesai".
 
 ## 2. Aturan keamanan (WAJIB)
 
@@ -123,7 +126,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 - [ ] Cek kebijakan yang ada di Supabase SQL Editor:
       `select tablename, policyname, cmd, roles, qual, with_check from pg_policies where schemaname = 'public';`
 - [ ] Tabel baru: aktifkan RLS (`alter table ... enable row level security`) dan tambahkan kebijakan dengan pola yang sama di `supabase/rls_policies.sql` — select untuk `authenticated`, tulis hanya untuk `public.is_admin()`.
-- [ ] Mengubah panjang/urutan aktivitas: `statuses` dan `start_times` di **data lama** juga harus dimigrasi; `DURASI_JAM`, `aktivitasList`, dan nilai awal di `tambahPengajuan` harus selaras.
+- [ ] Mengubah panjang/urutan aktivitas: `statuses`, `start_times`, dan `finish_times` di **data lama** juga harus dimigrasi (termasuk nilai default kolom `finish_times`); `DURASI_JAM`, `aktivitasList`, dan nilai awal di `tambahPengajuan` harus selaras.
 - [ ] Mengganti nama kolom/tabel: cari semua pemakaian di `index.html` (`from('...')`, `.eq('...')`, properti objek) dan di `rls_policies.sql`.
 - [ ] `hapusPerusahaan` hanya menghapus baris `perusahaan`; pengajuannya ikut terhapus hanya bila foreign key `pengajuan.perusahaan_id` memakai `ON DELETE CASCADE` (belum diverifikasi di database). Cek sebelum mengubah relasi ini.
 - [ ] Perbarui `supabase/rls_policies.sql` agar tetap mencerminkan kondisi database, dan pastikan skrip aman dijalankan ulang (`drop policy if exists` sebelum `create policy`).
