@@ -173,6 +173,10 @@
         .update-ctrl button:hover { background: var(--slate-hover); }
         .timer-late { color: var(--bad); font-weight: 600; }
         .waktu-selesai { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); cursor: help; }
+        .wa-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; color: var(--muted); font-size: 12px; }
+        .wa-info strong { color: var(--slate); font-variant-numeric: tabular-nums; }
+        .wa-edit-btn { background: var(--surface); color: var(--slate); border: 1px solid var(--line); padding: 2px 8px; border-radius: 7px; cursor: pointer; font-size: 11px; font-weight: 600; }
+        .wa-edit-btn:hover { background: var(--surface-sunken); }
 
         /* ---------- Footer hak cipta ---------- */
         .app-footer { margin-top: auto; text-align: right; font-size: 12px; color: var(--muted); padding: 10px 4px 4px; border-top: 1px solid var(--line); letter-spacing: 0.01em; }
@@ -311,6 +315,10 @@
                         <label for="inputTglPengajuan">Tgl Pengajuan (kosong = hari ini)</label>
                         <input type="date" id="inputTglPengajuan">
                     </div>
+                    <div class="field" id="fieldNomorWa">
+                        <label for="inputNomorWa">No. WhatsApp Penerima Nodin</label>
+                        <input type="tel" id="inputNomorWa" placeholder="08xxxxxxxxxx" inputmode="tel" autocomplete="off">
+                    </div>
                     <button class="btn btn-green" id="tambahPengajuanBtn">+ Tambah</button>
                 </div>
             </div>
@@ -370,6 +378,9 @@
     // true bila kolom pengajuan.finish_times sudah ada di Supabase (lihat supabase/tambah_finish_times.sql).
     // Selama kolom belum ada, aplikasi tetap berjalan tanpa mencatat waktu selesai.
     let kolomFinishTersedia = false;
+    // true bila kolom pengajuan.nomor_wa_penerima sudah ada (lihat supabase/notifikasi_whatsapp.sql)
+    let kolomWaTersedia = false;
+    let notifikasiList = []; // isi tabel notifikasi_wa (status pesan WhatsApp); kosong bila tabel belum ada
     const openDetails = new Set(); // detail perusahaan yang sedang dibuka, agar tetap terbuka setelah data dimuat ulang
     const ITEMS_PER_PAGE = 15;
     const JENIS_MAP = { skso: "SKSO", spso: "SPSO", skkp: "SKKP", skpv: "SKPV" };
@@ -393,6 +404,55 @@
         if (isNaN(d)) return "-";
         const pad = n => String(n).padStart(2, "0");
         return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${pad(d.getFullYear() % 100)}`;
+    }
+
+    // ==================== NOTIFIKASI WHATSAPP ====================
+    // Ubah input nomor (0812..., +62 812-..., 62812...) menjadi 62xxxxxxxxxx; null bila tidak valid.
+    // Harus sama dengan normalisasiNomorWa di supabase/functions/kirim-notifikasi-wa/logika.ts
+    function normalisasiNomorWa(input) {
+        let n = String(input ?? "").replace(/[\s\-().]/g, "");
+        if (n.startsWith("+")) n = n.slice(1);
+        if (n.startsWith("0")) n = "62" + n.slice(1);
+        else if (n.startsWith("8")) n = "62" + n;
+        return /^62[0-9]{8,13}$/.test(n) ? n : null;
+    }
+
+    // Viewer hanya melihat nomor yang disamarkan
+    function tampilNomorWa(nomor) {
+        if (!nomor) return "";
+        if (userRole === "admin") return "+" + nomor;
+        return "+" + nomor.slice(0, 5) + "****" + nomor.slice(-3);
+    }
+
+    // Pesan WhatsApp terbaru per jenis ('nodin' / 'reminder') untuk satu pengajuan
+    function notifikasiTerakhir(pengajuanId, jenis) {
+        let hasil = null;
+        for (const n of notifikasiList) {
+            if (n.pengajuan_id === pengajuanId && n.jenis === jenis && (!hasil || n.id > hasil.id)) hasil = n;
+        }
+        return hasil;
+    }
+
+    function teksNotifikasi(n) {
+        if (!n) return "-";
+        const tgl = iso => `<span title="${esc(new Date(iso).toLocaleString('id-ID'))}">${formatTanggalSelesai(iso)}</span>`;
+        if (n.status === "terkirim") return `✅ terkirim ${tgl(n.dikirim_pada)}`;
+        if (n.status === "menunggu" || n.status === "mengirim") {
+            const ulang = n.percobaan > 0 ? ` <span title="${esc(n.keterangan)}">(dicoba ulang)</span>` : "";
+            return `⏳ dijadwalkan ${tgl(n.dijadwalkan_pada)}${ulang}`;
+        }
+        if (n.status === "gagal") return `<span class="timer-late" title="${esc(n.keterangan)}">⚠️ gagal</span>`;
+        return `<span title="${esc(n.keterangan)}">dibatalkan</span>`;
+    }
+
+    // Panggil Edge Function agar notifikasi yang baru diantre langsung terkirim.
+    // Bila gagal, pg_cron tetap mengirimnya pada putaran berikutnya (maks. 10 menit).
+    async function picuKirimNotifikasi() {
+        try {
+            await supabaseClient.functions?.invoke?.("kirim-notifikasi-wa", { body: {} });
+        } catch (e) {
+            console.warn("Pemicu notifikasi WA gagal, menunggu jadwal otomatis:", e);
+        }
     }
 
     // Tanggal hari ini (YYYY-MM-DD) menurut zona waktu perangkat, bukan UTC
@@ -589,6 +649,14 @@
         perusahaanList = perusahaanRes.data || [];
         semuaPengajuan = pengajuanRes.data || [];
         kolomFinishTersedia = semuaPengajuan.some(pg => "finish_times" in pg);
+        // Fitur WhatsApp aktif bila skrip supabase/notifikasi_whatsapp.sql sudah dijalankan
+        const [cekKolomWa, notifRes] = await Promise.all([
+            supabaseClient.from('pengajuan').select('nomor_wa_penerima').limit(1),
+            supabaseClient.from('notifikasi_wa').select('id, pengajuan_id, jenis, status, dijadwalkan_pada, batas_sla, dikirim_pada, percobaan, keterangan')
+        ]);
+        kolomWaTersedia = !cekKolomWa.error;
+        notifikasiList = notifRes.error ? [] : (notifRes.data || []);
+        document.getElementById("fieldNomorWa").style.display = kolomWaTersedia ? "" : "none";
         updateDropdown();
         renderTable();
     }
@@ -610,6 +678,18 @@
         const jenisId = document.getElementById("pilihJenisSurat").value;
         const tglPengajuan = document.getElementById("inputTglPengajuan").value;
         if (!perusahaanId || !nomorReg) { alert("Pilih perusahaan dan isi nomor registrasi!"); return; }
+
+        // Nomor WhatsApp penerima Nodin: dipakai untuk notifikasi saat fase 2 selesai & pengingat H-3 SLA fase 3
+        let nomorWa = null;
+        if (kolomWaTersedia) {
+            const inputWa = document.getElementById("inputNomorWa").value.trim();
+            if (inputWa) {
+                nomorWa = normalisasiNomorWa(inputWa);
+                if (!nomorWa) { alert("❌ Nomor WhatsApp tidak valid.\n\nGunakan format 08xxxxxxxxxx atau +628xxxxxxxxxx."); return; }
+            } else if (!confirm("⚠️ No. WhatsApp penerima Nodin belum diisi.\n\nTanpa nomor ini, notifikasi dan pengingat WhatsApp tidak dikirim (nomor bisa ditambahkan nanti dari Detail).\n\nLanjutkan?")) {
+                return;
+            }
+        }
         
         const { error } = await supabaseClient.from('pengajuan').insert([{
             perusahaan_id: parseInt(perusahaanId),
@@ -619,11 +699,13 @@
             statuses: ["belum","belum","belum","belum","belum","belum"],
             start_times: [null,null,null,null,null,null],
             ...(kolomFinishTersedia ? { finish_times: Array(aktivitasList.length).fill(null) } : {}),
+            ...(kolomWaTersedia ? { nomor_wa_penerima: nomorWa } : {}),
             nomor_surat_balasan: null
         }]);
         if (error) { alert("Error: " + error.message); return; }
         document.getElementById("inputNomorReg").value = "";
         document.getElementById("inputTglPengajuan").value = "";
+        document.getElementById("inputNomorWa").value = "";
         await loadData();
     }
 
@@ -638,11 +720,21 @@
         
         if (!canUpdateStatus(aktivitasList[idx], statuses, idx, newStatus)) return;
         
+        const sekarang = new Date().toISOString();
         if (newStatus === "belum") startTimes[idx] = null;
-        if (newStatus === "proses") startTimes[idx] = new Date().toISOString();
+        if (newStatus === "proses") startTimes[idx] = sekarang;
         // Waktu selesai dicatat saat status menjadi "selesai"; dihapus bila dikembalikan ke belum/proses
-        finishTimes[idx] = newStatus === "selesai" ? new Date().toISOString() : null;
+        finishTimes[idx] = newStatus === "selesai" ? sekarang : null;
         statuses[idx] = newStatus;
+
+        // Fase 2 (Nodin dikirim) selesai dan nomor WA penerima ada: notifikasi WhatsApp dikirim
+        // (diantre oleh trigger database) dan SLA fase 3 (7 hari kalender) langsung berjalan,
+        // sehingga "Sisa Waktu" fase 3 sama dengan batas yang diberitahukan ke penerima.
+        const kirimNotifWa = kolomWaTersedia && idx === 1 && newStatus === "selesai" && !!p.nomor_wa_penerima;
+        if (kirimNotifWa && statuses[2] === "belum") {
+            statuses[2] = "proses";
+            startTimes[2] = sekarang;
+        }
         
         // Cek konflik: pastikan data di database masih sama dengan yang sedang dilihat admin ini
         const { data: terbaru, error: cekError } = await supabaseClient
@@ -658,7 +750,8 @@
         if (JSON.stringify(terbaru.statuses) !== JSON.stringify(p.statuses) ||
             JSON.stringify(terbaru.start_times) !== JSON.stringify(p.start_times) ||
             JSON.stringify(finishTimesOf(terbaru)) !== JSON.stringify(finishTimesOf(p)) ||
-            (terbaru.nomor_surat_balasan ?? null) !== (p.nomor_surat_balasan ?? null)) {
+            (terbaru.nomor_surat_balasan ?? null) !== (p.nomor_surat_balasan ?? null) ||
+            (terbaru.nomor_wa_penerima ?? null) !== (p.nomor_wa_penerima ?? null)) {
             alert("⚠️ Pengajuan ini baru saja diubah oleh admin lain.\n\nData dimuat ulang. Periksa statusnya lalu ulangi perubahan Anda bila masih diperlukan.");
             await loadData(); return;
         }
@@ -689,6 +782,30 @@
         if (newStatus === "selesai" && idx === aktivitasList.length - 1) {
             alert(`🎉 SELAMAT! Proses surat ${p.nomor_registrasi} telah selesai!`);
         }
+        if (kirimNotifWa) {
+            await picuKirimNotifikasi();
+            alert(`📱 Notifikasi WhatsApp Nodin dikirim ke +${p.nomor_wa_penerima}.\n\nSLA "${aktivitasList[2]}" (7 hari kalender) mulai berjalan; pengingat otomatis dikirim 3 hari sebelum batas.`);
+        } else if (kolomWaTersedia && idx === 1 && newStatus === "selesai") {
+            alert("ℹ️ No. WhatsApp penerima Nodin belum diisi, sehingga notifikasi WhatsApp tidak dikirim.");
+        }
+        await loadData();
+    }
+
+    // Ubah / isi nomor WhatsApp penerima Nodin untuk pengajuan yang sudah ada
+    async function ubahNomorWa(pengajuanId) {
+        if (!checkAdmin()) return;
+        const p = semuaPengajuan.find(p => p.id === pengajuanId);
+        if (!p) return;
+        const input = prompt("📱 No. WhatsApp penerima Nodin (format 08xxxxxxxxxx).\nKosongkan untuk menghapus.\n\nCatatan: notifikasi dikirim saat fase 2 diselesaikan. Bila fase 2 sudah selesai, nomor baru dipakai untuk pengingat yang belum terkirim.", p.nomor_wa_penerima ? "+" + p.nomor_wa_penerima : "");
+        if (input === null) return;
+        let nomorWa = null;
+        if (input.trim()) {
+            nomorWa = normalisasiNomorWa(input);
+            if (!nomorWa) { alert("❌ Nomor WhatsApp tidak valid.\n\nGunakan format 08xxxxxxxxxx atau +628xxxxxxxxxx."); return; }
+        }
+        const { data: hasil, error } = await supabaseClient.from('pengajuan').update({ nomor_wa_penerima: nomorWa }).eq('id', pengajuanId).select('id');
+        if (error) { if (await handleAuthError(error)) return; alert("Error: " + error.message); return; }
+        if (!hasil || hasil.length === 0) alert(TIDAK_ADA_IZIN);
         await loadData();
     }
 
@@ -879,6 +996,7 @@
                     <span>
                         <strong>${esc(pg.jenis_surat)}</strong> (${esc(pg.nomor_registrasi)}) - ${esc(pg.tgl_pengajuan)}
                         <br><span class="nomor-balasan">📬 Nomor Surat Balasan (PLN): <strong>${esc(nomorBalasan)}</strong></span>
+                        ${kolomWaTersedia ? infoWaHTML(pg) : ''}
                     </span>
                     <span>
                         <span class="status-badge ${summary.finalStatus === 'selesai' ? 'status-selesai' : (summary.finalStatus === 'terlambat' ? 'status-terlambat' : (summary.finalStatus === 'proses' ? 'status-proses' : 'status-belum'))}">
@@ -935,6 +1053,22 @@
         return html + `</div>`;
     }
     
+    // Nomor WA penerima Nodin + status notifikasi & pengingat
+    function infoWaHTML(pg) {
+        const tombol = userRole === "admin"
+            ? ` <button class="wa-edit-btn" onclick="ubahNomorWa(${Number(pg.id)})">✏️ ${pg.nomor_wa_penerima ? "Ubah" : "Isi"}</button>` : "";
+        const nomor = pg.nomor_wa_penerima
+            ? `<strong>${esc(tampilNomorWa(pg.nomor_wa_penerima))}</strong>`
+            : `<span>belum diisi</span>`;
+        let html = `<span class="wa-info">📱 Penerima Nodin (WA): ${nomor}${tombol}`;
+        const nodin = notifikasiTerakhir(pg.id, "nodin");
+        const reminder = notifikasiTerakhir(pg.id, "reminder");
+        if (nodin || reminder) {
+            html += ` · Notifikasi: ${teksNotifikasi(nodin)} · Pengingat H-3: ${teksNotifikasi(reminder)}`;
+        }
+        return html + `</span>`;
+    }
+
     function toggleDetail(id) {
         const el = document.getElementById(`detail-${id}`);
         if (!el) return;
@@ -968,6 +1102,7 @@
     window.logout = logout;
     window.updateStatus = updateStatus;
     window.hapusPengajuan = hapusPengajuan;
+    window.ubahNomorWa = ubahNomorWa;
     
     // Event listeners
     document.getElementById("searchInput")?.addEventListener("input", () => { currentPage = 1; renderTable(); });

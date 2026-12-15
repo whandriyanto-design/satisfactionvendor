@@ -22,7 +22,10 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 ├── index.html                 Seluruh aplikasi: CSS, markup, dan JavaScript
 ├── supabase/
 │   ├── rls_policies.sql       Kebijakan RLS + fungsi public.is_admin() (dijalankan manual di Supabase)
-│   └── tambah_finish_times.sql  Menambah kolom pengajuan.finish_times (dijalankan manual di Supabase)
+│   ├── tambah_finish_times.sql  Menambah kolom pengajuan.finish_times (dijalankan manual di Supabase)
+│   ├── notifikasi_whatsapp.sql  Kolom nomor_wa_penerima, tabel notifikasi_wa (antrean), trigger antre/batal
+│   ├── jadwal_notifikasi_wa.sql pg_cron tiap 10 menit memanggil Edge Function (pakai secret di Vault)
+│   └── functions/kirim-notifikasi-wa/  Edge Function (Deno) pengirim WhatsApp Cloud API + README pemasangan
 ├── logo-pln.png               Logo PLN (login & header) — 664 KB, perlu diperkecil
 ├── logo_danan.png             Logo Danantara (header)
 ├── logo-tambahan.png          TIDAK dipakai di kode
@@ -52,6 +55,8 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 |---|---|
 | `perusahaan` | `id`, `nama` |
 | `pengajuan` | `id`, `perusahaan_id` → `perusahaan.id`, `nomor_registrasi`, `jenis_surat`, `tgl_pengajuan`, `statuses` (array 6 elemen: `belum`/`proses`/`selesai`), `start_times` (array 6 elemen ISO timestamp atau `null`), `finish_times` (array 6 elemen: waktu aktivitas diselesaikan atau `null`; tipenya sama dengan `start_times`), `nomor_surat_balasan` |
+| `pengajuan` (lanjutan) | `nomor_wa_penerima` (text `62xxxxxxxxxx` atau `null`; check constraint format) |
+| `notifikasi_wa` | `id`, `pengajuan_id` → `pengajuan.id` (cascade), `jenis` (`nodin`/`reminder`), `status` (`menunggu`/`mengirim`/`terkirim`/`gagal`/`dibatalkan`), `dijadwalkan_pada`, `batas_sla`, `nomor_tujuan`, `percobaan`, `dikirim_pada`, `wa_message_id`, `keterangan`. Dibaca semua pengguna login; **ditulis hanya** oleh trigger (security definer) dan Edge Function (service role) |
 | `user_roles` | `user_id` (uuid = `auth.users.id`), `role` (`'admin'`; selain itu dianggap viewer) |
 
 ### Alur bisnis
@@ -62,7 +67,14 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
    - Aplikasi mendeteksi kolom lewat `kolomFinishTersedia` (diisi di `loadData`). Selama kolom belum ada di database, `finish_times` tidak dikirim saat insert/update sehingga aplikasi tetap berjalan.
 4. Aktivitas ke-5 ("Sent a letter to Vendor") hanya bisa diselesaikan bila **Nomor Surat Balasan** diisi; nomor surat dan status disimpan dalam **satu** update.
 5. "Belum" hanya boleh dipilih bila semua aktivitas sesudahnya masih "Belum".
-6. Status perusahaan diturunkan dari pengajuannya: ada terlambat → "Ada terlambat"; ada proses → "Sedang proses"; semua selesai → "Semua selesai".
+6. **Notifikasi WhatsApp penerima Nodin** (WhatsApp Business Cloud API, resmi):
+   - Nomor diisi admin di form Tambah Pengajuan (boleh diubah dari Detail lewat `ubahNomorWa`). Dinormalisasi oleh `normalisasiNomorWa` (sama dengan `logika.ts` di Edge Function).
+   - Saat aktivitas 2 menjadi "selesai" dan nomor ada: `updateStatus` sekaligus memulai aktivitas 3 ("proses", `start_times[2]` = waktu fase 2 selesai), sehingga SLA fase 3 (`DURASI_JAM[2]` = 168 jam = 7 hari kalender) berjalan dari saat Nodin dikirim. Trigger `antre_notifikasi_wa` mengantre pesan `nodin` (segera) dan `reminder` (batas SLA − 3 hari kalender); browser lalu memanggil Edge Function agar pesan langsung terkirim, dan pg_cron mengirim sisanya.
+   - Pesan menunggu dibatalkan bila fase 2 dikembalikan dari "selesai"; pengingat dibatalkan bila fase 3 selesai. Edge Function memeriksa ulang kondisi sebelum mengirim.
+   - Fitur aktif bila kolom ada (`kolomWaTersedia`, dicek di `loadData`); tanpa skrip SQL aplikasi berjalan seperti sebelumnya.
+   - Token WhatsApp, `CRON_SECRET`, dan `service_role` **hanya** di Supabase secrets/Vault, tidak pernah di browser atau repositori.
+   - Viewer melihat nomor disamarkan (`tampilNomorWa`); ini hanya tampilan, kolom tetap terbaca lewat API oleh pengguna login.
+7. Status perusahaan diturunkan dari pengajuannya: ada terlambat → "Ada terlambat"; ada proses → "Sedang proses"; semua selesai → "Semua selesai".
 
 ## 2. Aturan keamanan (WAJIB)
 
