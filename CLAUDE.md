@@ -43,6 +43,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | Autentikasi | `doLogin`, `startSession`, `sessionExpired`, `handleAuthError`, `showMainApp`, `logout`, `updateUIByRole`, `checkAdmin` |
 | `VALIDASI URUTAN` | `isPreviousStepCompleted`, `canUpdateStatus` |
 | `FUNGSI SUPABASE` | `loadData`, `tambahPerusahaan`, `tambahPengajuan`, `updateStatus`, `hapusPengajuan`, `hapusPerusahaan` |
+| `NOTIFIKASI WHATSAPP` | `bacaInfoLogin`, `aturInfoLogin`, `buatPesanWA`, `kirimNotifikasiWA` |
 | `FUNGSI RENDER` | `getSummary`, `getPerusahaanSummary`, `renderTable`, `generateDetailHTML`, `toggleDetail`, `exportToCSV` |
 | Inisialisasi | Event listener, lalu cek sesi dengan `supabaseClient.auth.getSession()` |
 
@@ -63,6 +64,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 4. Aktivitas ke-5 ("Sent a letter to Vendor") hanya bisa diselesaikan bila **Nomor Surat Balasan** diisi; nomor surat dan status disimpan dalam **satu** update.
 5. "Belum" hanya boleh dipilih bila semua aktivitas sesudahnya masih "Belum".
 6. Status perusahaan diturunkan dari pengajuannya: ada terlambat → "Ada terlambat"; ada proses → "Sedang proses"; semua selesai → "Semua selesai".
+7. Admin dapat menekan **💬 Kirim via WA** pada tiap pengajuan. Aplikasi membuka `https://wa.me/?text=...` dengan pesan terisi (progres, aktivitas saat ini, sisa waktu, link aplikasi, login viewer); penerima dipilih dan pesan dikirim manual di WhatsApp. Fitur ini hanya membaca data, tidak menulis ke database.
 
 ## 2. Aturan keamanan (WAJIB)
 
@@ -82,6 +84,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 5. **Cegah saling timpa antar admin.** Sebelum menulis ulang array `statuses`/`start_times`, baca ulang baris dari database dan bandingkan dengan data yang sedang ditampilkan (lihat `updateStatus`). Bila berbeda, batalkan dan panggil `loadData()`.
 6. **Sesi habis** → gunakan `handleAuthError(error)` pada setiap error dari Supabase agar pengguna dikembalikan ke halaman login.
 7. **Kunci & rahasia:** `SUPABASE_ANON_KEY` adalah kunci publik dan boleh ada di kode. **Jangan pernah** menaruh `service_role` key, password database, atau token pribadi di repositori ini.
+8. **Login viewer untuk pesan WA tidak boleh ditulis di kode** (repositori ini publik). Admin mengisinya lewat tombol **🔑 Info Login WA**; nilainya disimpan di `localStorage` browser admin (`info_login_viewer_wa`) dan hanya dipakai untuk menyusun pesan. Nomor telepon penerima juga tidak disimpan di kode maupun database.
 
 ## 3. Standar penulisan kode
 

@@ -150,6 +150,8 @@
         .detail-btn { background: var(--surface); color: var(--slate); border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; }
         .detail-btn:hover { background: var(--surface-sunken); }
         .detail-btn.open { background: var(--slate); border-color: var(--slate); color: #fff; }
+        .wa-btn { background: var(--surface); color: var(--ok); border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; margin: 2px; }
+        .wa-btn:hover { background: var(--ok-bg); }
         .hapus-btn, .hapus-pengajuan-btn { background: transparent; color: var(--bad); border: 1px solid #e2c3be; padding: 5px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; margin: 2px; }
         .hapus-btn:hover, .hapus-pengajuan-btn:hover { background: var(--bad-bg); }
 
@@ -325,6 +327,7 @@
                 <option value="selesai_all">✅ Selesai semua</option>
             </select>
             <button class="btn btn-navy" id="exportBtn">📎 Export CSV</button>
+            <button class="btn btn-navy" id="infoLoginBtn" style="display:none">🔑 Info Login WA</button>
         </div>
 
         <div class="table-wrap">
@@ -506,6 +509,7 @@
     function updateUIByRole() {
         const roleBadge = document.getElementById("roleBadge");
         const adminForms = document.getElementById("adminForms");
+        document.getElementById("infoLoginBtn").style.display = userRole === "admin" ? "" : "none";
         if (userRole === "admin") {
             roleBadge.textContent = "👑 ADMIN (Full Access)";
             roleBadge.classList.add("admin");
@@ -710,6 +714,75 @@
         await loadData();
     }
 
+    // ==================== NOTIFIKASI WHATSAPP ====================
+    const ALAMAT_APLIKASI = "satisfactionvendor.netlify.app";
+    const KUNCI_INFO_LOGIN = "info_login_viewer_wa";
+
+    // Login akun VIEWER yang disertakan di pesan. Disimpan di browser admin saja, JANGAN ditulis
+    // di kode: repositori ini publik, sehingga siapa pun bisa membaca password-nya.
+    function bacaInfoLogin() {
+        try {
+            const info = JSON.parse(localStorage.getItem(KUNCI_INFO_LOGIN));
+            return info && info.email && info.password ? info : null;
+        } catch { return null; }
+    }
+
+    // Menanyakan login viewer lalu menyimpannya. Mengembalikan null bila dibatalkan/kosong.
+    function aturInfoLogin() {
+        if (!checkAdmin()) return null;
+        const lama = bacaInfoLogin();
+        const email = (prompt("🔑 Info login untuk pesan WA (1/2)\n\nUser name akun VIEWER (jangan akun admin):", lama?.email || "") || "").trim();
+        if (!email) return null;
+        if (email.toLowerCase() === userEmail.toLowerCase()) {
+            alert("❌ Itu akun admin yang sedang Anda pakai. Gunakan akun viewer agar penerima hanya bisa melihat data.");
+            return null;
+        }
+        const password = (prompt("🔑 Info login untuk pesan WA (2/2)\n\nPassword akun viewer:", lama?.password || "") || "").trim();
+        if (!password) return null;
+        const info = { email, password };
+        try { localStorage.setItem(KUNCI_INFO_LOGIN, JSON.stringify(info)); } catch { /* tidak tersimpan: ditanya lagi nanti */ }
+        return info;
+    }
+
+    // Menyusun isi pesan dari data pengajuan yang sedang ditampilkan
+    function buatPesanWA(pg, infoLogin) {
+        const perusahaan = perusahaanList.find(p => p.id === pg.perusahaan_id);
+        const { finalStatus, completed } = getSummary(pg);
+        const infoLengkap = ["", `Info lengkap dapat membuka link https://${ALAMAT_APLIKASI}`, `User name: ${infoLogin.email}`, `Password: ${infoLogin.password}`];
+        const baris = [
+            "*Monitoring Surat Survey Pasar*",
+            "",
+            `Perusahaan: ${perusahaan?.nama ?? "-"}`,
+            `Surat: ${pg.jenis_surat} (${pg.nomor_registrasi})`,
+            `Progres: ${completed} dari ${aktivitasList.length} aktivitas selesai`
+        ];
+        if (finalStatus === "selesai") {
+            baris.push(`Nomor surat balasan: ${pg.nomor_surat_balasan || "-"}`, "", "✅ Semua aktivitas sudah selesai. Terima kasih atas bantuannya.", ...infoLengkap);
+            return baris.join("\n");
+        }
+        const i = pg.statuses.findIndex(s => s !== "selesai"); // aktivitas yang sedang berjalan / berikutnya
+        baris.push(`Aktivitas saat ini: ${i + 1}. ${aktivitasList[i]}`);
+        if (pg.statuses[i] === "proses" && pg.start_times[i]) {
+            const sisa = DURASI_JAM[i] - (Date.now() - new Date(pg.start_times[i])) / 3600000;
+            baris.push(`Waktu: ${formatSisaWaktu(sisa, DURASI_JAM[i])}`);
+        } else {
+            baris.push("Waktu: belum mulai diproses");
+        }
+        baris.push("", "Mohon bantuannya untuk menindaklanjuti. Terima kasih.", ...infoLengkap);
+        return baris.join("\n");
+    }
+
+    // Membuka WhatsApp dengan pesan terisi. Penerima dipilih di WhatsApp, sehingga
+    // nomor telepon tidak perlu disimpan di kode (repositori publik) atau database.
+    function kirimNotifikasiWA(pengajuanId) {
+        if (!checkAdmin()) return;
+        const pg = semuaPengajuan.find(p => p.id === pengajuanId);
+        if (!pg) return;
+        const infoLogin = bacaInfoLogin() || aturInfoLogin(); // hanya ditanya sekali per browser
+        if (!infoLogin) return;
+        window.open("https://wa.me/?text=" + encodeURIComponent(buatPesanWA(pg, infoLogin)), "_blank", "noopener");
+    }
+
     // ==================== FUNGSI RENDER ====================
     function getPengajuanByPerusahaan(id) { return semuaPengajuan.filter(p => p.perusahaan_id === id); }
     
@@ -884,6 +957,7 @@
                         <span class="status-badge ${summary.finalStatus === 'selesai' ? 'status-selesai' : (summary.finalStatus === 'terlambat' ? 'status-terlambat' : (summary.finalStatus === 'proses' ? 'status-proses' : 'status-belum'))}">
                             ${summary.finalStatus === 'selesai' ? '✅ Selesai' : (summary.finalStatus === 'terlambat' ? '⚠️ Terlambat' : (summary.finalStatus === 'proses' ? '🔄 Proses' : '⏳ Belum'))}
                         </span>
+                        ${userRole === "admin" ? `<button class="wa-btn" onclick="kirimNotifikasiWA(${Number(pg.id)})">💬 Kirim via WA</button>` : ''}
                         ${userRole === "admin" ? `<button class="hapus-pengajuan-btn" onclick="hapusPengajuan(${Number(pg.id)})">🗑 Hapus</button>` : ''}
                     </span>
                 </div>
@@ -968,11 +1042,15 @@
     window.logout = logout;
     window.updateStatus = updateStatus;
     window.hapusPengajuan = hapusPengajuan;
+    window.kirimNotifikasiWA = kirimNotifikasiWA;
     
     // Event listeners
     document.getElementById("searchInput")?.addEventListener("input", () => { currentPage = 1; renderTable(); });
     document.getElementById("filterStatusDokumen")?.addEventListener("change", () => { currentPage = 1; renderTable(); });
     document.getElementById("exportBtn")?.addEventListener("click", exportToCSV);
+    document.getElementById("infoLoginBtn")?.addEventListener("click", () => {
+        if (aturInfoLogin()) alert("✅ Info login viewer tersimpan di browser ini dan akan disertakan di pesan WA.");
+    });
     document.getElementById("tambahPerusahaanBtn")?.addEventListener("click", tambahPerusahaan);
     document.getElementById("tambahPengajuanBtn")?.addEventListener("click", tambahPengajuan);
     
