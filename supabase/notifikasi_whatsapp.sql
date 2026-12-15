@@ -7,9 +7,11 @@
 --   2. Saat aktivitas ke-2 "Make a Nodin to Another Sub Bid" berubah menjadi
 --      "selesai", trigger di bawah mengantre dua pesan di tabel notifikasi_wa:
 --        - 'nodin'    : dikirim segera (pemberitahuan Nodin + batas SLA)
---        - 'reminder' : dikirim 3 hari KALENDER sebelum SLA fase 3 berakhir
+--        - 'reminder' : dikirim pukul 08.00 WIB pada hari KALENDER ke-4 setelah
+--                       fase 2 selesai (3 hari sebelum SLA fase 3 berakhir)
 --      SLA fase 3 ("Receive a Nodin from Another Sub Bid") = 7 hari kalender
---      sejak fase 2 selesai, jadi pengingat dikirim fase 2 selesai + 4 hari.
+--      sejak fase 2 selesai. Contoh: fase 2 selesai 15 Des 14.00 WIB ->
+--      pengingat 19 Des 08.00 WIB, batas SLA 22 Des 14.00 WIB.
 --   3. Edge Function "kirim-notifikasi-wa" (supabase/functions/) mengirim
 --      pesan yang sudah jatuh tempo. Fungsi dipanggil:
 --        - oleh browser admin tepat setelah fase 2 diselesaikan (segera), dan
@@ -100,7 +102,9 @@ declare
   baru_fase3 text := to_jsonb(new.statuses) ->> 2;
   sla_hari   constant int := 7;  -- SLA fase 3 (hari kalender)
   ingat_hari constant int := 3;  -- pengingat H-3 sebelum SLA berakhir
+  jam_ingat  constant time := '08:00';  -- jam kirim pengingat (WIB)
   batas      timestamptz;
+  jadwal     timestamptz;
 begin
   -- Fase 2 dikembalikan dari "selesai": batalkan semua pesan yang belum terkirim
   if lama_fase2 = 'selesai' and baru_fase2 is distinct from 'selesai' then
@@ -125,9 +129,12 @@ begin
      where pengajuan_id = new.id and status = 'menunggu';
 
     batas := now() + make_interval(days => sla_hari);
+    -- Tanggal WIB fase 2 selesai + 4 hari kalender, pukul 08.00 WIB
+    jadwal := (((now() at time zone 'Asia/Jakarta')::date + (sla_hari - ingat_hari)) + jam_ingat)
+              at time zone 'Asia/Jakarta';
     insert into notifikasi_wa (pengajuan_id, jenis, dijadwalkan_pada, batas_sla)
-    values (new.id, 'nodin',    now(),                                   batas),
-           (new.id, 'reminder', batas - make_interval(days => ingat_hari), batas);
+    values (new.id, 'nodin',    now(),  batas),
+           (new.id, 'reminder', jadwal, batas);
   end if;
 
   return new;
@@ -140,6 +147,15 @@ drop trigger if exists trg_antre_notifikasi_wa on public.pengajuan;
 create trigger trg_antre_notifikasi_wa
   after update of statuses on public.pengajuan
   for each row execute function public.antre_notifikasi_wa();
+
+
+-- ---------- 5. Sesuaikan pengingat yang sudah terantre ----------
+-- Pengingat yang masih menunggu dijadwalkan ulang ke 08.00 WIB hari ke-4
+-- (batas_sla - 7 hari = waktu fase 2 selesai). Aman dijalankan ulang.
+update public.notifikasi_wa
+   set dijadwalkan_pada = ((((batas_sla - interval '7 days') at time zone 'Asia/Jakarta')::date + 4) + time '08:00')
+                          at time zone 'Asia/Jakarta'
+ where jenis = 'reminder' and status = 'menunggu' and percobaan = 0;
 
 
 -- CEK hasil:

@@ -6,9 +6,12 @@ penerima Nota Dinas:
 | Jenis | Kapan dikirim | Isi |
 |---|---|---|
 | `nodin` | Segera setelah aktivitas 2 "Make a Nodin to Another Sub Bid" diselesaikan | Pemberitahuan Nodin + batas SLA |
-| `reminder` | 3 hari **kalender** sebelum SLA fase 3 berakhir (fase 2 selesai + 4 hari) | Pengingat batas SLA |
+| `reminder` | Pukul **08.00 WIB** pada hari **kalender** ke-4 setelah fase 2 selesai (3 hari sebelum SLA fase 3 berakhir) | Pengingat batas SLA |
 
 SLA fase 3 "Receive a Nodin from Another Sub Bid" = **7 hari kalender** sejak fase 2 selesai.
+Contoh: fase 2 selesai Selasa 15 Des 14.00 WIB → pengingat Sabtu 19 Des 08.00 WIB (terkirim
+paling lambat ±08.10 karena jadwal pemeriksaan tiap 10 menit) → batas SLA Selasa 22 Des 14.00 WIB.
+Hari libur dan akhir pekan tetap dihitung (hari kalender).
 Pengingat batal otomatis bila fase 3 sudah selesai, dan semua pesan batal bila fase 2
 dikembalikan ke Belum/Proses.
 

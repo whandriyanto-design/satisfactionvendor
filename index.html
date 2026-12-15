@@ -784,7 +784,7 @@
         }
         if (kirimNotifWa) {
             await picuKirimNotifikasi();
-            alert(`📱 Notifikasi WhatsApp Nodin dikirim ke +${p.nomor_wa_penerima}.\n\nSLA "${aktivitasList[2]}" (7 hari kalender) mulai berjalan; pengingat otomatis dikirim 3 hari sebelum batas.`);
+            alert(`📱 Notifikasi WhatsApp Nodin dikirim ke +${p.nomor_wa_penerima}.\n\nSLA "${aktivitasList[2]}" (7 hari kalender) mulai berjalan; pengingat otomatis dikirim pukul 08.00 WIB, 3 hari sebelum batas.`);
         } else if (kolomWaTersedia && idx === 1 && newStatus === "selesai") {
             alert("ℹ️ No. WhatsApp penerima Nodin belum diisi, sehingga notifikasi WhatsApp tidak dikirim.");
         }
