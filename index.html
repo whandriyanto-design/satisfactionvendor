@@ -176,6 +176,17 @@
         .timer-late { color: var(--bad); font-weight: 600; }
         .waktu-selesai { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); cursor: help; }
 
+        /* ---------- Riwayat kunjungan ---------- */
+        .kunjungan-dialog { margin: auto; width: min(860px, calc(100vw - 24px)); max-height: 85vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: 18px; }
+        .kunjungan-dialog::backdrop { background: var(--ink); opacity: 0.45; }
+        .kunjungan-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .kunjungan-head h3 { font-size: 1.05rem; }
+        .kunjungan-ringkas { margin-bottom: 12px; font-size: 14px; }
+        .kunjungan-tabel { overflow: auto; max-height: 55vh; border: 1px solid var(--line-soft); border-radius: 10px; }
+        .kunjungan-tabel td { font-size: 12px; white-space: nowrap; }
+        .kunjungan-catatan { margin-top: 10px; }
+        .kunjungan-viewer { float: left; }
+
         /* ---------- Footer hak cipta ---------- */
         .app-footer { margin-top: auto; text-align: right; font-size: 12px; color: var(--muted); padding: 10px 4px 4px; border-top: 1px solid var(--line); letter-spacing: 0.01em; }
 
@@ -191,6 +202,7 @@
         }
         @media (max-width: 800px) {
             .app-footer { font-size: 11px; }
+            .kunjungan-viewer { float: none; display: block; margin-bottom: 4px; }
             body { padding: 10px; }
             .app-container { gap: 12px; min-height: calc(100vh - 20px); }
             .header { flex-direction: column; text-align: center; padding: 14px; }
@@ -328,6 +340,7 @@
             </select>
             <button class="btn btn-navy" id="exportBtn">📎 Export CSV</button>
             <button class="btn btn-navy" id="infoLoginBtn" style="display:none">🔑 Info Login WA</button>
+            <button class="btn btn-navy" id="riwayatBtn" style="display:none">👁️ Riwayat Kunjungan</button>
         </div>
 
         <div class="table-wrap">
@@ -338,9 +351,25 @@
         </div>
         <div class="pagination" id="pagination"></div>
 
-        <footer class="app-footer">© 2026 Manajemen Aset PLN UIT Jawa Bagian Tengah</footer>
+        <footer class="app-footer"><span class="kunjungan-viewer" id="kunjunganViewer"></span>© 2026 Manajemen Aset PLN UIT Jawa Bagian Tengah</footer>
     </div>
 </div>
+
+<!-- Riwayat kunjungan (khusus admin) -->
+<dialog id="riwayatDialog" class="kunjungan-dialog" aria-labelledby="riwayatJudul">
+    <div class="kunjungan-head">
+        <h3 id="riwayatJudul">👁️ Riwayat Kunjungan Viewer</h3>
+        <button class="btn btn-navy" id="tutupRiwayatBtn">Tutup</button>
+    </div>
+    <p class="kunjungan-ringkas" id="riwayatRingkas"></p>
+    <div class="kunjungan-tabel">
+        <table>
+            <thead><tr><th>Waktu</th><th>Akun</th><th>Alamat IP</th><th>Perangkat</th></tr></thead>
+            <tbody id="riwayatBody"></tbody>
+        </table>
+    </div>
+    <p class="muted kunjungan-catatan">1 kunjungan = 1 kali login. Login admin tidak dihitung. Satu kantor bisa tampil dengan IP yang sama.</p>
+</dialog>
 
 <script>
     // ==================== SUPABASE CONFIG ====================
@@ -482,7 +511,7 @@
 
     async function sessionExpired() {
         alert("⏰ Sesi login Anda telah berakhir. Silakan login kembali.");
-        await supabaseClient.auth.signOut();
+        await supabaseClient.auth.signOut({ scope: 'local' }); // hanya sesi ini; akun viewer dipakai bersama
         window.location.reload();
     }
 
@@ -499,10 +528,11 @@
         document.body.classList.add("app-mode");
         updateUIByRole();
         loadData();
+        if (userRole !== "admin") tampilkanKunjunganViewer();
     }
     
     async function logout() {
-        await supabaseClient.auth.signOut();
+        await supabaseClient.auth.signOut({ scope: 'local' }); // hanya sesi ini; akun viewer dipakai bersama
         window.location.reload();
     }
     
@@ -510,6 +540,7 @@
         const roleBadge = document.getElementById("roleBadge");
         const adminForms = document.getElementById("adminForms");
         document.getElementById("infoLoginBtn").style.display = userRole === "admin" ? "" : "none";
+        document.getElementById("riwayatBtn").style.display = userRole === "admin" ? "" : "none";
         if (userRole === "admin") {
             roleBadge.textContent = "👑 ADMIN (Full Access)";
             roleBadge.classList.add("admin");
@@ -529,6 +560,56 @@
             return false;
         }
         return true;
+    }
+
+    // ==================== RIWAYAT KUNJUNGAN ====================
+    const MAKS_RIWAYAT = 200; // baris terbaru yang ditampilkan ke admin
+
+    // Catat sesi viewer (server yang membaca IP & mencegah hitungan ganda), lalu tampilkan totalnya.
+    // Gagal mencatat tidak boleh mengganggu viewer, jadi cukup ditulis di console.
+    async function tampilkanKunjunganViewer() {
+        const { data, error } = await supabaseClient.rpc('catat_kunjungan');
+        if (error) { console.warn("Kunjungan tidak tercatat:", error.message); return; }
+        document.getElementById("kunjunganViewer").textContent =
+            `👁️ ${Number(data.total).toLocaleString("id-ID")} kunjungan · waktu, IP, dan perangkat dicatat`;
+    }
+
+    // Ringkas user agent menjadi mis. "Chrome · Android"
+    function namaPerangkat(ua) {
+        if (!ua) return "-";
+        const cari = daftar => (daftar.find(([pola]) => pola.test(ua)) || [null, "Lainnya"])[1];
+        const browser = cari([[/Edg/, "Edge"], [/OPR|Opera/, "Opera"], [/SamsungBrowser/, "Samsung Internet"],
+            [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]]);
+        const sistem = cari([[/Android/, "Android"], [/iPhone|iPad/, "iPhone/iPad"], [/Windows/, "Windows"],
+            [/Mac OS/, "Mac"], [/Linux/, "Linux"]]);
+        return `${browser} · ${sistem}`;
+    }
+
+    async function bukaRiwayatKunjungan() {
+        if (!checkAdmin()) return;
+        const [ringkas, riwayat] = await Promise.all([
+            supabaseClient.rpc('catat_kunjungan'), // untuk admin hanya menghitung, tidak mencatat
+            supabaseClient.from('riwayat_kunjungan').select('waktu, email, ip, perangkat')
+                .order('waktu', { ascending: false }).limit(MAKS_RIWAYAT)
+        ]);
+        const error = ringkas.error || riwayat.error;
+        if (error) {
+            if (await handleAuthError(error)) return;
+            alert("❌ Riwayat kunjungan belum bisa dibuka. Pastikan supabase/riwayat_kunjungan.sql sudah dijalankan di Supabase.\n\n" + error.message);
+            return;
+        }
+        const { total, hari_ini } = ringkas.data;
+        document.getElementById("riwayatRingkas").textContent =
+            `Total ${Number(total).toLocaleString("id-ID")} kunjungan, hari ini ${Number(hari_ini).toLocaleString("id-ID")}.`
+            + (total > MAKS_RIWAYAT ? ` Ditampilkan ${MAKS_RIWAYAT} terbaru.` : "");
+        document.getElementById("riwayatBody").innerHTML = riwayat.data.map(k => `<tr>
+            <td>${esc(new Date(k.waktu).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }))}</td>
+            <td>${esc(k.email || "-")}</td>
+            <td>${esc(k.ip || "-")}</td>
+            <td title="${esc(k.perangkat)}">${esc(namaPerangkat(k.perangkat))}</td>
+        </tr>`).join("") || '<tr class="empty-row"><td colspan="4">Belum ada kunjungan viewer</td></tr>';
+        const dialog = document.getElementById("riwayatDialog");
+        if (!dialog.open) dialog.showModal();
     }
 
     // ==================== JAM DIGITAL ====================
@@ -1051,6 +1132,8 @@
     document.getElementById("infoLoginBtn")?.addEventListener("click", () => {
         if (aturInfoLogin()) alert("✅ Info login viewer tersimpan di browser ini dan akan disertakan di pesan WA.");
     });
+    document.getElementById("riwayatBtn")?.addEventListener("click", bukaRiwayatKunjungan);
+    document.getElementById("tutupRiwayatBtn")?.addEventListener("click", () => document.getElementById("riwayatDialog").close());
     document.getElementById("tambahPerusahaanBtn")?.addEventListener("click", tambahPerusahaan);
     document.getElementById("tambahPengajuanBtn")?.addEventListener("click", tambahPengajuan);
     

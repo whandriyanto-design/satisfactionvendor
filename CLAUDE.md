@@ -22,6 +22,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 ├── index.html                 Seluruh aplikasi: CSS, markup, dan JavaScript
 ├── supabase/
 │   ├── rls_policies.sql       Kebijakan RLS + fungsi public.is_admin() (dijalankan manual di Supabase)
+│   ├── riwayat_kunjungan.sql  Tabel riwayat_kunjungan + fungsi catat_kunjungan() (dijalankan manual di Supabase)
 │   └── tambah_finish_times.sql  Menambah kolom pengajuan.finish_times (dijalankan manual di Supabase)
 ├── logo-pln.png               Logo PLN (login & header) — 664 KB, perlu diperkecil
 ├── logo_danan.png             Logo Danantara (header)
@@ -44,6 +45,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | `VALIDASI URUTAN` | `isPreviousStepCompleted`, `canUpdateStatus` |
 | `FUNGSI SUPABASE` | `loadData`, `tambahPerusahaan`, `tambahPengajuan`, `updateStatus`, `hapusPengajuan`, `hapusPerusahaan` |
 | `NOTIFIKASI WHATSAPP` | `bacaInfoLogin`, `aturInfoLogin`, `buatPesanWA`, `kirimNotifikasiWA` |
+| `RIWAYAT KUNJUNGAN` | `tampilkanKunjunganViewer`, `namaPerangkat`, `bukaRiwayatKunjungan` |
 | `FUNGSI RENDER` | `getSummary`, `getPerusahaanSummary`, `renderTable`, `generateDetailHTML`, `toggleDetail`, `exportToCSV` |
 | Inisialisasi | Event listener, lalu cek sesi dengan `supabaseClient.auth.getSession()` |
 
@@ -54,6 +56,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | `perusahaan` | `id`, `nama` |
 | `pengajuan` | `id`, `perusahaan_id` → `perusahaan.id`, `nomor_registrasi`, `jenis_surat`, `tgl_pengajuan`, `statuses` (array 6 elemen: `belum`/`proses`/`selesai`), `start_times` (array 6 elemen ISO timestamp atau `null`), `finish_times` (array 6 elemen: waktu aktivitas diselesaikan atau `null`; tipenya sama dengan `start_times`), `nomor_surat_balasan` |
 | `user_roles` | `user_id` (uuid = `auth.users.id`), `role` (`'admin'`; selain itu dianggap viewer) |
+| `riwayat_kunjungan` | `waktu`, `session_id` (unik: 1 login = 1 kunjungan), `user_id`, `email`, `ip`, `perangkat`. Hanya admin yang boleh membaca; tidak ada yang boleh menulis langsung, pencatatan lewat RPC `catat_kunjungan()` yang juga mengembalikan `{total, hari_ini}` |
 
 ### Alur bisnis
 
@@ -140,6 +143,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 - [ ] Jangan menambah kebijakan yang membolehkan pengguna menulis ke `user_roles` sendiri (dulu ada "Users can insert own role" — itu celah eskalasi ke admin dan sudah harus dihapus).
 - [ ] Bila menambah peran baru (mis. `supervisor`), ubah `startSession`, `updateUIByRole`, `checkAdmin`, **dan** fungsi/kebijakan RLS terkait.
 - [ ] Sesi Supabase sengaja disimpan di `sessionStorage` (tutup tab = keluar). Mengganti ke `localStorage` mengubah perilaku login di komputer bersama — diskusikan dulu.
+- [ ] Logout memakai `signOut({ scope: 'local' })`. Jangan dikembalikan ke bawaan (`global`): akun viewer dipakai bersama, sehingga satu orang logout akan mengeluarkan semuanya.
 - [ ] Uji dengan dua akun nyata (admin dan viewer): viewer harus mendapat pesan "Perubahan ditolak oleh server" saat mencoba menulis.
 
 ## 5. Hal yang diketahui belum ditangani
