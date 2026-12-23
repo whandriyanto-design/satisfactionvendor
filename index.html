@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#f0eee9">
     <title>Monitoring SKSO - Admin & Viewer</title>
     <link rel="icon" type="image/png" href="clirit.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -26,7 +27,12 @@
             --warn: #7f6119; --warn-bg: #f4ecd6;
             --bad: #a2453d;  --bad-bg: #f5e3e0;
             --idle: #475569; --idle-bg: #e8e7e2;
+            /* Aksen halaman login (ilustrasi orbit) */
+            --login-aqua: #2b8299; --login-aqua-tint: rgba(43, 130, 153, 0.2);
+            --login-sky: #5b93b5;  --login-mist: #93a5b5;
+            --login-gold: #c2901a; --login-gold-tint: rgba(194, 144, 26, 0.2);
             --radius: 14px;
+            --tepi: 20px;             /* jarak dashboard ke tepi layar */
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -36,36 +42,127 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            padding: 20px;
             color: var(--ink);
             -webkit-font-smoothing: antialiased;
         }
-        body.app-mode { display: block; }
+        body.app-mode {
+            display: block;
+            /* aman dari poni/kamera HP */
+            padding: max(var(--tepi), env(safe-area-inset-top)) max(var(--tepi), env(safe-area-inset-right)) max(var(--tepi), env(safe-area-inset-bottom)) max(var(--tepi), env(safe-area-inset-left));
+        }
         button { font-family: inherit; }
 
-        /* ---------- Login ---------- */
-        .login-container {
-            max-width: 420px; width: 100%; background: var(--surface); border: 1px solid var(--line);
-            border-radius: 20px; box-shadow: 0 1px 2px rgba(30, 41, 59, 0.04), 0 12px 32px rgba(30, 41, 59, 0.06);
-            overflow: hidden; animation: fadeIn 0.4s ease;
+        /* ---------- Login ----------
+           Ilustrasi orbit di belakang kartu. Ukurannya diatur --orbit; ikon berada 37% --orbit dari pusat. */
+        .login-page {
+            --orbit: clamp(640px, min(100vw, 100dvh) - 16px, 860px);
+            position: relative; width: 100%; min-height: 100vh; min-height: 100dvh; overflow: hidden;
+            display: grid; place-items: center;
+            padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--canvas) 55%, var(--line) 130%);
         }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
-        .login-header { padding: 32px 30px 22px; text-align: center; border-bottom: 1px solid var(--line-soft); }
-        .login-header .logo { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 16px; }
-        .login-header .logo img { height: 50px; }
-        .login-header h2 { color: var(--ink); font-size: 1.3rem; font-weight: 600; margin-bottom: 6px; line-height: 1.35; letter-spacing: -0.01em; }
-        .login-header p { color: var(--muted); font-size: 0.85rem; }
-        .login-body { padding: 26px 30px 30px; }
-        .form-group { margin-bottom: 18px; }
-        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.85rem; color: var(--slate); }
-        .form-group input { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; font-size: 1rem; background: #fff; color: var(--ink); }
-        .form-group input:focus { outline: none; border-color: var(--slate); box-shadow: 0 0 0 3px var(--focus); }
-        .btn-login { width: 100%; padding: 12px; background: var(--slate); color: #fff; border: none; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background .2s; }
+        body:not(.app-mode) { min-height: 100dvh; }
+        .login-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        .login-stage { position: relative; width: 100%; display: grid; place-items: center; }
+        .login-orbit {
+            position: absolute; top: 50%; left: 50%; width: var(--orbit); height: var(--orbit);
+            transform: translate(-50%, -50%); pointer-events: none;
+        }
+        .login-card {
+            position: relative; width: 100%; max-width: 370px; padding: 24px 28px 20px; text-align: center;
+            background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+            box-shadow: 0 1px 2px rgba(30, 41, 59, 0.05), 0 18px 44px rgba(30, 41, 59, 0.12);
+        }
+        .login-logo { height: 54px; margin-bottom: 10px; }
+        .login-salam { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+        .login-card h1 { color: var(--ink); font-size: 1.2rem; font-weight: 700; line-height: 1.3; margin: 2px 0 6px; }
+        .login-petunjuk { color: var(--muted); font-size: 0.8rem; margin-bottom: 14px; text-wrap: balance; }
+        .error-message { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); padding: 11px 12px; border-radius: 10px; margin-bottom: 12px; font-size: 0.85rem; display: none; }
+        .login-field { margin-bottom: 12px; text-align: left; }
+        .login-field label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 0.8rem; color: var(--slate); }
+        .login-input { position: relative; }
+        .login-input svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+        .login-input > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+        /* 16px: mencegah layar membesar sendiri saat kolom diketuk di HP */
+        .login-input input { width: 100%; height: 44px; padding: 0 14px 0 40px; border: 1px solid var(--line); border-radius: 11px; font: inherit; font-size: 16px; background: var(--surface); color: var(--ink); }
+        .login-input input:focus { outline: none; border-color: var(--slate); box-shadow: 0 0 0 3px var(--focus); }
+        #loginPassword { padding-right: 48px; }
+        .lihat-password { position: absolute; right: 0; top: 0; width: 46px; height: 44px; display: grid; place-items: center; background: none; border: none; border-radius: 11px; color: var(--muted); cursor: pointer; }
+        .lihat-password:hover { color: var(--ink); }
+        .lihat-password[aria-pressed="false"] .garis-coret { display: none; }
+        .btn-login { width: 100%; height: 46px; margin-top: 4px; background: var(--slate); color: var(--surface); border: none; border-radius: 11px; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.06em; cursor: pointer; transition: background .2s; }
         .btn-login:hover { background: var(--slate-hover); }
+        .btn-login:focus-visible, .lihat-password:focus-visible { outline: 3px solid var(--login-aqua); outline-offset: 2px; }
         .btn-login:disabled { opacity: .7; cursor: wait; }
-        .error-message { background: var(--bad-bg); color: var(--bad); border: 1px solid #ebcdc8; padding: 11px 12px; border-radius: 10px; margin-bottom: 18px; font-size: 0.85rem; display: none; }
-        .info-demo { background: var(--surface-sunken); border: 1px solid var(--line-soft); padding: 12px; border-radius: 10px; margin-top: 18px; font-size: 0.8rem; color: var(--muted); text-align: center; line-height: 1.5; }
-        .info-demo strong { color: var(--slate); }
+        .login-catatan { margin-top: 14px; color: var(--muted); font-size: 0.8rem; text-wrap: balance; }
+
+        /* Laptop pendek: kartu lebih ringkas agar ikon orbit tetap terlihat */
+        @media (max-height: 760px) and (min-width: 641px) {
+            .login-card { max-width: 336px; padding: 14px 22px 12px; }
+            .login-logo { height: 38px; margin-bottom: 4px; }
+            .login-card h1 { font-size: 1.05rem; margin-bottom: 2px; }
+            .login-petunjuk { font-size: 0.75rem; margin-bottom: 8px; }
+            .login-field { margin-bottom: 8px; }
+            .login-field label { margin-bottom: 2px; }
+            .login-input input, .lihat-password { height: 40px; }
+            .btn-login { height: 42px; }
+            .login-catatan { margin-top: 8px; font-size: 0.75rem; }
+        }
+        /* HP mendatar: judul dan form bersebelahan */
+        @media (max-height: 480px) and (min-width: 641px) {
+            .login-page { --orbit: 960px; }
+            .login-card { max-width: 530px; display: grid; grid-template-columns: 1fr 1.25fr; column-gap: 24px; align-items: center; padding: 18px 24px; }
+            .login-logo { justify-self: center; height: 48px; }
+            .login-card form { grid-column: 2; grid-row: 1 / span 5; }
+        }
+        /* HP tegak: empat ikon dipindah ke atas dan bawah kartu agar tidak terpotong sisi layar */
+        @media (max-width: 640px) {
+            .login-page { --orbit: 800px; }
+            .login-card { padding: 20px 20px 16px; }
+            .ikon-atas { transform: translate(335px, 138px); }
+            .ikon-kanan { transform: translate(565px, 138px); }
+            .ikon-kiri { transform: translate(335px, 762px); }
+            .ikon-bawah { transform: translate(565px, 762px); }
+        }
+
+        @media (max-width: 640px) and (max-height: 700px) {
+            .login-page { --orbit: 710px; }
+            .login-card { padding: 14px 18px 12px; }
+            .login-logo { height: 40px; margin-bottom: 4px; }
+            .login-card h1 { font-size: 1.1rem; }
+            .login-petunjuk { margin-bottom: 8px; }
+            .login-field { margin-bottom: 8px; }
+            .login-catatan { margin-top: 10px; }
+        }
+
+        /* Animasi ilustrasi login */
+        .spin-slow, .spin-slow-reverse { transform-origin: 450px 450px; animation: putar 48s linear infinite; }
+        .spin-slow-reverse { animation-duration: 36s; animation-direction: reverse; }
+        .gear-spin { transform-origin: 0 0; animation: putar 9s linear infinite; }
+        @keyframes putar { to { transform: rotate(360deg); } }
+        .person-bob { animation: naikTurun 0.5s ease-in-out infinite; --naik: -2.2px; }
+        .box-float { animation: naikTurun 0.5s ease-in-out infinite; --naik: -1.5px; }
+        .coin-1, .coin-2, .coin-3, .coin-4, .coin-5 { animation: naikTurun 2.4s ease-in-out infinite; --naik: -3.5px; }
+        .coin-2 { animation-delay: 0.25s; } .coin-3 { animation-delay: 0.5s; } .coin-4 { animation-delay: 0.75s; } .coin-5 { animation-delay: 1s; }
+        .coin-float-up { animation: naikTurun 3s ease-in-out infinite; --naik: -5px; }
+        @keyframes naikTurun { 50% { transform: translateY(var(--naik)); } }
+        .thigh-left, .thigh-right { transform-origin: -15px -10px; animation: langkahPaha 1s ease-in-out infinite; }
+        .shin-left, .shin-right { transform-origin: -15px 10px; animation: langkahBetis 1s ease-in-out infinite; }
+        .thigh-right, .shin-right { animation-delay: -0.5s; }
+        @keyframes langkahPaha { 0%, 100% { transform: rotate(-28deg); } 25% { transform: rotate(0deg); } 50% { transform: rotate(24deg); } 75% { transform: rotate(-12deg); } }
+        @keyframes langkahBetis { 0%, 100% { transform: rotate(4deg); } 25% { transform: rotate(6deg); } 50% { transform: rotate(24deg); } 75% { transform: rotate(46deg); } }
+        .graph-line { stroke-dasharray: 120; animation: gambarGrafik 3.6s ease-in-out infinite; }
+        @keyframes gambarGrafik { 0%, 100% { stroke-dashoffset: 120; opacity: 0.3; } 20% { opacity: 1; } 75%, 90% { stroke-dashoffset: 0; opacity: 1; } }
+        [class^="bar-grow"] { transform-box: fill-box; transform-origin: center bottom; animation: batangNaik 3.6s ease-in-out infinite; }
+        .bar-grow-2 { animation-delay: 0.2s; } .bar-grow-3 { animation-delay: 0.4s; } .bar-grow-4 { animation-delay: 0.6s; }
+        @keyframes batangNaik { 0%, 100% { transform: scaleY(0.35); } 50%, 75% { transform: scaleY(1); } }
+        .dot-pulse, .node-pulse, .node-pulse-delay { transform-box: fill-box; transform-origin: center; animation: denyut 3.5s ease-in-out infinite alternate; }
+        .dot-pulse { animation-duration: 0.9s; } .node-pulse-delay { animation-delay: -1.7s; }
+        @keyframes denyut { from { opacity: 0.45; transform: scale(0.85); } to { opacity: 1; transform: scale(1.2); } }
+        @media (prefers-reduced-motion: reduce) {
+            .login-page * { animation: none !important; }
+            .graph-line { stroke-dasharray: none; }
+        }
 
         /* ---------- Layout utama: bento grid ---------- */
         .main-app { display: none; width: 100%; }
@@ -203,7 +300,7 @@
         @media (max-width: 800px) {
             .app-footer { font-size: 11px; }
             .kunjungan-viewer { float: none; display: block; margin-bottom: 4px; }
-            body { padding: 10px; }
+            :root { --tepi: 10px; }
             .app-container { gap: 12px; min-height: calc(100vh - 20px); }
             .header { flex-direction: column; text-align: center; padding: 14px; }
             .header-right { align-items: center; }
@@ -230,31 +327,386 @@
 <body>
 
 <!-- Halaman Login -->
-<div id="loginPage" class="login-container">
-    <div class="login-header">
-        <div class="logo">
-            <img src="logo-pln.png" alt="Logo PLN" onerror="this.style.display='none'" style="height:50px;">
-        </div>
-        <h2>Selamat Datang, Monitoring Surat Pelanggan</h2>
-        <p>PT PLN (Persero) UIT JBT 2026</p>
+<main id="loginPage" class="login-page">
+    <svg class="login-bg" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="hexStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--login-aqua)" stop-opacity="0.32" />
+                <stop offset="50%" stop-color="var(--login-aqua)" stop-opacity="0.12" />
+                <stop offset="100%" stop-color="var(--login-sky)" stop-opacity="0.35" />
+            </linearGradient>
+            <linearGradient id="hexFill" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--login-aqua)" stop-opacity="0.06" />
+                <stop offset="100%" stop-color="var(--surface)" stop-opacity="0.0" />
+            </linearGradient>
+
+            <!-- Reusable Hexagon Path for Flowing Lights -->
+            <path id="prismPath1" d="M 1220,110 L 1360,190 L 1360,350 L 1220,430 L 1080,350 L 1080,190 Z" />
+            <path id="prismPath2" d="M 1050,370 L 1190,450 L 1190,610 L 1050,690 L 910,610 L 910,450 Z" />
+            <path id="prismPath3" d="M 1240,560 L 1380,640 L 1380,800 L 1240,880 L 1100,800 L 1100,640 Z" />
+            <path id="prismPath4" d="M 150,150 L 260,213 L 260,340 L 150,403 L 40,340 L 40,213 Z" />
+        </defs>
+
+        <!-- Faint Left Side Geometric Prisms -->
+        <g opacity="0.35">
+            <use href="#prismPath4" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.2" />
+            <polygon points="280,520 380,578 380,694 280,752 180,694 180,578" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1" />
+        </g>
+
+        <!-- Prominent Right Side Hexagonal Prism Grid (Matching Reference Composition) -->
+        <g>
+            <!-- Top Right Prism -->
+            <use href="#prismPath1" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.8" />
+            <!-- Mid Right Prism -->
+            <use href="#prismPath2" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.6" />
+            <!-- Bottom Right Prism -->
+            <use href="#prismPath3" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.6" />
+
+            <!-- Inner connecting tech lines -->
+            <line x1="1220" y1="110" x2="1080" y2="350" stroke="var(--login-aqua-tint)" stroke-width="1" />
+            <line x1="1360" y1="190" x2="1190" y2="450" stroke="var(--login-aqua-tint)" stroke-width="1" />
+            <line x1="1190" y1="610" x2="1380" y2="640" stroke="var(--login-aqua-tint)" stroke-width="1" />
+            <line x1="910" y1="450" x2="1080" y2="350" stroke="var(--login-aqua-tint)" stroke-width="1" />
+
+            <!-- Glowing Vertex Nodes -->
+            <circle cx="1220" cy="110" r="4" fill="var(--login-aqua)" class="node-pulse" />
+            <circle cx="1360" cy="190" r="3" fill="var(--login-aqua)" class="node-pulse-delay" />
+            <circle cx="1080" cy="350" r="3.5" fill="var(--login-aqua)" class="node-pulse" />
+            <circle cx="1190" cy="450" r="4.2" fill="var(--login-sky)" class="node-pulse-delay" />
+            <circle cx="1050" cy="690" r="3.5" fill="var(--login-aqua)" class="node-pulse" />
+            <circle cx="1240" cy="560" r="3.8" fill="var(--login-aqua)" class="node-pulse-delay" />
+            <circle cx="1100" cy="800" r="3" fill="var(--login-aqua)" class="node-pulse" />
+
+            <!-- Flowing Glow Icons / Particles along Prism Edges -->
+            <!-- Particle 1 (Hex 1) -->
+            <circle r="4.5" fill="var(--login-aqua)">
+                <animateMotion dur="9s" repeatCount="indefinite">
+                    <mpath href="#prismPath1" />
+                </animateMotion>
+            </circle>
+            <!-- Mini Diamond / Node Icon following Hex 1 -->
+            <g>
+                <polygon points="0,-6 6,0 0,6 -6,0" fill="var(--login-aqua)" opacity="0.85" />
+                <animateMotion dur="9s" begin="4.5s" repeatCount="indefinite" rotate="auto">
+                    <mpath href="#prismPath1" />
+                </animateMotion>
+            </g>
+
+            <!-- Particle 2 (Hex 2) -->
+            <circle r="4" fill="var(--login-sky)">
+                <animateMotion dur="11s" repeatCount="indefinite">
+                    <mpath href="#prismPath2" />
+                </animateMotion>
+            </circle>
+            <!-- Mini Envelope/Flow Icon along Hex 2 -->
+            <g opacity="0.9">
+                <rect x="-7" y="-5" width="14" height="10" rx="2" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="1.3" />
+                <path d="M -7,-4 L 0,1 L 7,-4" fill="none" stroke="var(--login-aqua)" stroke-width="1.2" />
+                <animateMotion dur="12s" begin="2s" repeatCount="indefinite">
+                    <mpath href="#prismPath2" />
+                </animateMotion>
+            </g>
+
+            <!-- Particle 3 (Hex 3) -->
+            <circle r="4" fill="var(--login-aqua)">
+                <animateMotion dur="10s" begin="1s" repeatCount="indefinite">
+                    <mpath href="#prismPath3" />
+                </animateMotion>
+            </circle>
+            <!-- Mini Lightning/Power Dot along Hex 3 -->
+            <g opacity="0.9">
+                <path d="M 1,-6 L -4,1 L 0,1 L -1,6 L 4,-1 L 0,-1 Z" fill="var(--login-gold)" />
+                <animateMotion dur="13s" begin="3s" repeatCount="indefinite">
+                    <mpath href="#prismPath3" />
+                </animateMotion>
+            </g>
+
+            <!-- Left Faint Flow Dot -->
+            <circle r="3" fill="var(--login-aqua)" opacity="0.65">
+                <animateMotion dur="14s" repeatCount="indefinite">
+                    <mpath href="#prismPath4" />
+                </animateMotion>
+            </circle>
+        </g>
+    </svg>
+
+    <div class="login-stage">
+        <svg class="login-orbit" aria-hidden="true" viewBox="0 0 900 900" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="var(--login-aqua)" stop-opacity="0.75" />
+                    <stop offset="50%" stop-color="var(--login-aqua)" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="var(--login-sky)" stop-opacity="0.75" />
+                </linearGradient>
+
+                <linearGradient id="graphGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="var(--login-sky)" />
+                    <stop offset="100%" stop-color="var(--login-aqua)" />
+                </linearGradient>
+
+                <!-- Outer & Middle Orbit Paths for Flowing Letter/Envelope Icons -->
+                <path id="envelopeOrbitOuter" d="M 450, 450 m -405, 0 a 405,405 0 1,1 810,0 a 405,405 0 1,1 -810,0" />
+                <path id="envelopeOrbitInner" d="M 450, 450 m -262, 0 a 262,262 0 1,0 524,0 a 262,262 0 1,0 -524,0" />
+
+                <!-- Reusable Envelope / Surat Icon -->
+                <g id="suratIcon">
+                    <circle cx="0" cy="0" r="15" fill="var(--surface)" stroke="var(--login-aqua-tint)" stroke-width="1.5" />
+                    <rect x="-8" y="-5.5" width="16" height="11" rx="1.8" fill="none" stroke="var(--login-aqua)" stroke-width="1.6" />
+                    <path d="M -8,-4.5 L 0,1 L 8,-4.5" fill="none" stroke="var(--slate)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </g>
+            </defs>
+
+            <!-- Soft Outer Halo Circle -->
+            <circle cx="450" cy="450" r="405" fill="none" stroke="url(#ringGrad)" stroke-width="2" opacity="0.85" />
+            <!-- Rotating Subtle Dashed Ring -->
+            <circle cx="450" cy="450" r="392" fill="none" stroke="var(--login-aqua-tint)" stroke-width="1.2" stroke-dasharray="10 14" class="spin-slow" />
+
+            <!-- Orbiting Area Soft Fill -->
+            <circle cx="450" cy="450" r="334" fill="none" stroke="var(--login-aqua-tint)" stroke-width="140" />
+
+            <!-- Inner Frame Circle surrounding the Login Box -->
+            <circle cx="450" cy="450" r="262" fill="none" stroke="url(#ringGrad)" stroke-width="1.8" opacity="0.8" />
+            <circle cx="450" cy="450" r="252" fill="none" stroke="var(--login-aqua-tint)" stroke-width="1" stroke-dasharray="6 10" class="spin-slow-reverse" />
+
+            <!-- Flowing Envelope / Surat Icons rotating smoothly around the Outer Circle -->
+            <g>
+                <use href="#suratIcon">
+                    <animateMotion dur="22s" repeatCount="indefinite" begin="0s">
+                        <mpath href="#envelopeOrbitOuter" />
+                    </animateMotion>
+                </use>
+                <use href="#suratIcon">
+                    <animateMotion dur="22s" repeatCount="indefinite" begin="-7.3s">
+                        <mpath href="#envelopeOrbitOuter" />
+                    </animateMotion>
+                </use>
+                <use href="#suratIcon">
+                    <animateMotion dur="22s" repeatCount="indefinite" begin="-14.6s">
+                        <mpath href="#envelopeOrbitOuter" />
+                    </animateMotion>
+                </use>
+            </g>
+
+            <!-- Small Glowing Flow Dots along Inner Orbit -->
+            <circle r="3.5" fill="var(--login-aqua)">
+                <animateMotion dur="15s" repeatCount="indefinite">
+                    <mpath href="#envelopeOrbitInner" />
+                </animateMotion>
+            </circle>
+            <circle r="3" fill="var(--login-sky)">
+                <animateMotion dur="15s" begin="-7.5s" repeatCount="indefinite">
+                    <mpath href="#envelopeOrbitInner" />
+                </animateMotion>
+            </circle>
+
+            <!-- ===================================================== -->
+            <!-- TOP ICON (12 o'clock): Person Walking Pushing Trolley -->
+            <!-- ===================================================== -->
+            <g class="ikon-atas" transform="translate(450, 118)">
+                <!-- Person Group (Facing Right, Natural Knee Bend) -->
+                <g class="person-bob">
+                    <!-- Back Leg (Slightly darker shade for depth) -->
+                    <g class="thigh-right">
+                        <!-- Thigh: Hip (-15,-10) to Knee (-15,10) -->
+                        <line x1="-15" y1="-10" x2="-15" y2="10" stroke="var(--login-mist)" stroke-width="6.5" stroke-linecap="round" />
+                        <!-- Shin + Foot rotating at Knee (-15,10) -->
+                        <g class="shin-right">
+                            <line x1="-15" y1="10" x2="-15" y2="27" stroke="var(--login-mist)" stroke-width="5.8" stroke-linecap="round" />
+                            <line x1="-15" y1="27" x2="-8" y2="27" stroke="var(--login-mist)" stroke-width="5.2" stroke-linecap="round" />
+                        </g>
+                    </g>
+
+                    <!-- Front Leg (Brighter foreground) -->
+                    <g class="thigh-left">
+                        <!-- Thigh: Hip (-15,-10) to Knee (-15,10) -->
+                        <line x1="-15" y1="-10" x2="-15" y2="10" stroke="var(--slate)" stroke-width="6.8" stroke-linecap="round" />
+                        <!-- Shin + Foot rotating at Knee (-15,10) -->
+                        <g class="shin-left">
+                            <line x1="-15" y1="10" x2="-15" y2="27" stroke="var(--slate)" stroke-width="6" stroke-linecap="round" />
+                            <line x1="-15" y1="27" x2="-8" y2="27" stroke="var(--slate)" stroke-width="5.4" stroke-linecap="round" />
+                        </g>
+                    </g>
+
+                    <!-- Torso -->
+                    <path d="M -17,-30 L -15,-10" fill="none" stroke="var(--slate)" stroke-width="11" stroke-linecap="round" />
+                    <!-- Arm pushing handle -->
+                    <path d="M -15,-25 L -4,-15 L 7,-18" fill="none" stroke="var(--slate)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Head -->
+                    <circle cx="-13" cy="-43" r="8" fill="var(--slate)" />
+                </g>
+
+                <!-- Trolley & Flowing Boxes -->
+                <g>
+                    <!-- Handle & Base Frame -->
+                    <path d="M 6,-20 L 12,-20 L 12,18 L 48,18" fill="none" stroke="var(--slate)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <!-- Wheels -->
+                    <circle cx="17" cy="25" r="5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="3" />
+                    <circle cx="43" cy="25" r="5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="3" />
+                    <!-- Cargo Boxes with Gentle Bounce -->
+                    <g class="box-float">
+                        <rect x="17" y="-2" width="28" height="16" rx="2.5" fill="var(--login-aqua-tint)" stroke="var(--slate)" stroke-width="2.2" />
+                        <rect x="20" y="-21" width="20" height="15" rx="2.5" fill="var(--login-aqua-tint)" stroke="var(--login-aqua)" stroke-width="2" />
+                    </g>
+                </g>
+            </g>
+
+            <!-- ===================================================== -->
+            <!-- RIGHT ICON (3 o'clock): Spinning Gear over Control Panel -->
+            <!-- ===================================================== -->
+            <g class="ikon-kanan" transform="translate(782, 450)">
+                <!-- Rotating Gear behind Panel -->
+                <g transform="translate(0, -14)">
+                    <g class="gear-spin">
+                        <!-- Outer Gear Teeth -->
+                        <path d="M -6,-30 L 6,-30 L 8,-22 L 15,-19 L 22,-23 L 30,-15 L 26,-8 L 29,-1 L 36,1 L 36,13 L 29,15 L 26,22 L 30,29 L 22,37 L 15,33 L 8,36 L 6,44 L -6,44 L -8,36 L -15,33 L -22,37 L -30,29 L -26,22 L -29,15 L -36,13 L -36,1 L -29,-1 L -26,-8 L -30,-15 L -22,-23 L -15,-19 L -8,-22 Z" transform="translate(0,-7) scale(0.86)" fill="none" stroke="var(--login-aqua)" stroke-width="3" stroke-linejoin="round" />
+                        <circle cx="0" cy="0" r="14" fill="var(--surface)" stroke="var(--slate)" stroke-width="2.8" />
+                        <circle cx="0" cy="0" r="5" fill="var(--login-aqua)" />
+                    </g>
+                </g>
+
+                <!-- Sleek Keyboard / Control Panel Foreground -->
+                <rect x="-42" y="-6" width="84" height="36" rx="5" fill="var(--surface)" stroke="var(--slate)" stroke-width="3" />
+                <!-- Glowing Control Keys -->
+                <g fill="var(--login-aqua)">
+                    <rect x="-32" y="3" width="8" height="4" rx="1" opacity="0.9">
+                        <animate attributeName="opacity" values="0.3;1;0.3" dur="1.8s" repeatCount="indefinite" />
+                    </rect>
+                    <rect x="-20" y="3" width="8" height="4" rx="1" opacity="0.6" />
+                    <rect x="-8" y="3" width="8" height="4" rx="1" opacity="0.9">
+                        <animate attributeName="opacity" values="1;0.3;1" dur="2.2s" repeatCount="indefinite" />
+                    </rect>
+                    <rect x="4" y="3" width="8" height="4" rx="1" opacity="0.5" />
+                    <rect x="16" y="3" width="8" height="4" rx="1" opacity="0.9" />
+                    <rect x="28" y="3" width="4" height="4" rx="1" opacity="0.7" />
+
+                    <rect x="-32" y="11" width="12" height="4" rx="1" opacity="0.75" />
+                    <rect x="-16" y="11" width="8" height="4" rx="1" opacity="0.9" />
+                    <rect x="-4" y="11" width="12" height="4" rx="1" opacity="0.6">
+                        <animate attributeName="opacity" values="0.4;1;0.4" dur="2.5s" repeatCount="indefinite" />
+                    </rect>
+                    <rect x="12" y="11" width="8" height="4" rx="1" opacity="0.85" />
+                    <rect x="24" y="11" width="8" height="4" rx="1" opacity="0.65" />
+
+                    <rect x="-28" y="19" width="8" height="4" rx="1" opacity="0.8" />
+                    <rect x="-16" y="19" width="32" height="4" rx="1" opacity="0.95" />
+                    <rect x="20" y="19" width="10" height="4" rx="1" opacity="0.75" />
+                </g>
+            </g>
+
+            <!-- ===================================================== -->
+            <!-- BOTTOM ICON (6 o'clock): Monitor with Live Rising Graph -->
+            <!-- ===================================================== -->
+            <g class="ikon-bawah" transform="translate(450, 782)">
+                <!-- Monitor Outer Frame -->
+                <rect x="-54" y="-38" width="108" height="66" rx="6" fill="var(--surface)" stroke="var(--slate)" stroke-width="3.2" />
+                <!-- Monitor Stand -->
+                <path d="M -12,28 L 12,28 L 16,40 L -16,40 Z" fill="var(--login-aqua-tint)" stroke="var(--slate)" stroke-width="2.5" stroke-linejoin="round" />
+                <line x1="-26" y1="40" x2="26" y2="40" stroke="var(--slate)" stroke-width="3.2" stroke-linecap="round" />
+
+                <!-- Inner Screen Gridlines -->
+                <g stroke="var(--login-aqua-tint)" stroke-width="1">
+                    <line x1="-42" y1="-22" x2="42" y2="-22" />
+                    <line x1="-42" y1="-6" x2="42" y2="-6" />
+                    <line x1="-42" y1="10" x2="42" y2="10" />
+                </g>
+
+                <!-- Animated Rising Histogram Bars -->
+                <g fill="var(--login-aqua-tint)">
+                    <rect x="-36" y="-2" width="10" height="22" rx="1.5" class="bar-grow-1" />
+                    <rect x="-18" y="-10" width="10" height="30" rx="1.5" class="bar-grow-2" />
+                    <rect x="0" y="-18" width="10" height="38" rx="1.5" class="bar-grow-3" />
+                    <rect x="18" y="-26" width="10" height="46" rx="1.5" class="bar-grow-4" />
+                </g>
+
+                <!-- Animated Rising Line Chart -->
+                <path d="M -38,14 L -16,2 L 4,6 L 22,-14 L 38,-24" fill="none" stroke="url(#graphGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" class="graph-line" />
+
+                <!-- Pulsing Data Points -->
+                <circle cx="-16" cy="2" r="2.8" fill="var(--login-aqua)" class="dot-pulse" />
+                <circle cx="22" cy="-14" r="3" fill="var(--login-aqua)" class="dot-pulse" />
+                <circle cx="38" cy="-24" r="3.5" fill="var(--login-gold)" class="dot-pulse" />
+            </g>
+
+            <!-- ===================================================== -->
+            <!-- LEFT ICON (9 o'clock): Document + Animated Coin Stack -->
+            <!-- ===================================================== -->
+            <g class="ikon-kiri" transform="translate(118, 450)">
+                <!-- Document / Contract Scroll -->
+                <path d="M -42,-36 L 6,-36 C 14,-36 18,-32 18,-24 L 18,32 L 8,24 L -4,32 L -16,24 L -28,32 L -42,24 Z" fill="var(--surface)" stroke="var(--slate)" stroke-width="2.8" stroke-linejoin="round" />
+                <!-- Top Scroll Curl -->
+                <path d="M -42,-36 C -42,-44 -34,-44 -28,-44 L 8,-44 C 15,-44 18,-39 18,-34" fill="none" stroke="var(--login-aqua)" stroke-width="2.2" />
+                <!-- Document Lines / Symbol -->
+                <line x1="-30" y1="-22" x2="-4" y2="-22" stroke="var(--login-aqua)" stroke-width="2.2" stroke-linecap="round" />
+                <text x="-23" y="8" fill="var(--slate)" font-size="28" font-weight="700" font-family="Georgia, serif">§</text>
+
+                <!-- Animated Rising & Shimmering Coin Stack -->
+                <g transform="translate(26, 0)">
+                    <!-- Left Stack -->
+                    <g class="coin-1">
+                        <ellipse cx="-8" cy="24" rx="14" ry="5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="2" />
+                    </g>
+                    <g class="coin-2">
+                        <ellipse cx="-8" cy="17" rx="14" ry="5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="2" />
+                    </g>
+                    <g class="coin-3">
+                        <ellipse cx="-8" cy="10" rx="14" ry="5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="2" />
+                    </g>
+                    <g class="coin-4">
+                        <ellipse cx="-8" cy="3" rx="14" ry="5" fill="var(--login-aqua-tint)" stroke="var(--slate)" stroke-width="2.2" />
+                    </g>
+
+                    <!-- Right Stack -->
+                    <g class="coin-2">
+                        <ellipse cx="14" cy="24" rx="13" ry="4.5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="2" />
+                    </g>
+                    <g class="coin-3">
+                        <ellipse cx="14" cy="17" rx="13" ry="4.5" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="2" />
+                    </g>
+                    <g class="coin-5">
+                        <ellipse cx="14" cy="10" rx="13" ry="4.5" fill="var(--login-aqua-tint)" stroke="var(--login-gold)" stroke-width="2" />
+                    </g>
+
+                    <!-- Floating Mini Sparkle Coin Indicator -->
+                    <g class="coin-float-up">
+                        <circle cx="14" cy="-6" r="6" fill="var(--login-gold-tint)" stroke="var(--login-gold)" stroke-width="1.6" />
+                        <text x="11.5" y="-2.5" fill="var(--login-gold)" font-size="8.5" font-weight="800">$</text>
+                    </g>
+                </g>
+            </g>
+        </svg>
+
+        <section class="login-card">
+            <img class="login-logo" src="logo-pln.png" alt="Logo PLN" onerror="this.style.display='none'">
+            <p class="login-salam">Selamat Datang,</p>
+            <h1>Aplikasi Monitoring<br>Kepuasan Pelanggan</h1>
+            <p class="login-petunjuk">Silakan masuk dengan username dan password Anda</p>
+
+            <form id="loginForm" novalidate>
+                <div id="loginError" class="error-message" role="alert"></div>
+                <div class="login-field">
+                    <label for="loginEmail">Username (email)</label>
+                    <div class="login-input">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        <input type="email" id="loginEmail" placeholder="email@pln.co.id" autocomplete="username" autocapitalize="none" spellcheck="false">
+                    </div>
+                </div>
+                <div class="login-field">
+                    <label for="loginPassword">Password</label>
+                    <div class="login-input">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password">
+                        <button type="button" id="lihatPasswordBtn" class="lihat-password" aria-label="Tampilkan password" aria-pressed="false">
+                            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/><path class="garis-coret" d="M4 4l16 16"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn-login" id="loginBtn">MASUK</button>
+            </form>
+            <p class="login-catatan">Belum punya akun? Hubungi Admin Anda.</p>
+        </section>
     </div>
-    <div class="login-body">
-        <div id="loginError" class="error-message"></div>
-        <div class="form-group">
-            <label>📧 Email</label>
-            <input type="email" id="loginEmail" placeholder="email@pln.co.id" autocomplete="username">
-        </div>
-        <div class="form-group">
-            <label>🔒 Password</label>
-            <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password">
-        </div>
-        <button class="btn-login" id="loginBtn" onclick="doLogin()">🔐 Login</button>
-        <div class="info-demo">
-            💡 <strong>Masuk sebagai Admin atau Viewer.</strong><br>
-            Belum punya akun? Hubungi Admin Anda.
-        </div>
-    </div>
-</div>
+</main>
 
 <!-- Aplikasi Utama -->
 <div id="mainApp" class="main-app">
@@ -468,14 +920,14 @@
         const errorDiv = document.getElementById("loginError");
         
         if (!email || !password) {
-            errorDiv.textContent = "Email dan password harus diisi!";
+            errorDiv.textContent = "Username (email) dan password harus diisi!";
             errorDiv.style.display = "block";
             return;
         }
         errorDiv.style.display = "none";
         const loginBtn = document.getElementById("loginBtn");
         loginBtn.disabled = true;
-        loginBtn.textContent = "⏳ Memproses...";
+        loginBtn.textContent = "MEMPROSES...";
         
         try {
             const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
@@ -490,7 +942,7 @@
             errorDiv.style.display = "block";
         } finally {
             loginBtn.disabled = false;
-            loginBtn.textContent = "🔐 Login";
+            loginBtn.textContent = "MASUK";
         }
     }
 
@@ -1119,7 +1571,6 @@
     }
     
     // Expose functions to global
-    window.doLogin = doLogin;
     window.logout = logout;
     window.updateStatus = updateStatus;
     window.hapusPengajuan = hapusPengajuan;
@@ -1137,8 +1588,18 @@
     document.getElementById("tambahPerusahaanBtn")?.addEventListener("click", tambahPerusahaan);
     document.getElementById("tambahPengajuanBtn")?.addEventListener("click", tambahPengajuan);
     
-    ["loginEmail", "loginPassword"].forEach(id =>
-        document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); }));
+    document.getElementById("loginForm").addEventListener("submit", e => { e.preventDefault(); doLogin(); });
+    document.getElementById("lihatPasswordBtn").addEventListener("click", e => {
+        const input = document.getElementById("loginPassword");
+        const tampil = input.type === "password";
+        input.type = tampil ? "text" : "password";
+        e.currentTarget.setAttribute("aria-pressed", tampil);
+        e.currentTarget.setAttribute("aria-label", tampil ? "Sembunyikan password" : "Tampilkan password");
+    });
+    // Pengguna yang mematikan animasi di perangkatnya: hentikan juga animasi bawaan SVG
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.querySelectorAll("#loginPage svg").forEach(svg => svg.pauseAnimations?.());
+    }
     document.getElementById("inputNamaPerusahaan").addEventListener("keydown", e => { if (e.key === "Enter") tambahPerusahaan(); });
 
     // Cek sesi yang masih berlaku (diverifikasi oleh Supabase, bukan dari nilai yang bisa diubah pengguna)

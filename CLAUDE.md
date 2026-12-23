@@ -36,7 +36,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | Bagian | Isi |
 |---|---|
 | `<style>` | Token tema Cloud Dancer & Slate di `:root`, gaya login, header, kartu statistik, form admin, tabel, detail, pagination, breakpoint `1100px` dan `800px` |
-| `#loginPage` | Form email/password |
+| `#loginPage` | Halaman login: ilustrasi SVG `.login-bg` dan `.login-orbit`, kartu `.login-card` berisi `#loginForm` (email/password, tombol lihat password, `#loginError`) |
 | `#mainApp` | Header (logo, judul, badge peran, Logout, jam), `#statsArea`, `#adminForms`, filter, `#mainTable`, `#pagination` |
 | `SUPABASE CONFIG` | `SUPABASE_URL`, `SUPABASE_ANON_KEY` (kunci *publishable*, memang boleh publik), client dengan sesi di `sessionStorage` |
 | Konstanta | `DURASI_JAM` (batas jam per aktivitas), `aktivitasList` (6 aktivitas), `ITEMS_PER_PAGE`, `JENIS_MAP` |
@@ -116,8 +116,10 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 - Status memakai kelas badge yang sudah ada: `status-belum`, `status-proses`, `status-terlambat`, `status-selesai`.
 - Tombol: `.btn .btn-green` (aksi utama/tambah, isi slate), `.btn .btn-navy` (aksi sekunder, bergaris), `.detail-btn`, `.hapus-btn` / `.hapus-pengajuan-btn` (bergaris merah redam). Nama kelas lama dipertahankan agar markup tidak berubah.
 - Kartu bento: `.header`, `.stat-card` (garis warna tipis di atas menandai status), `.form-tambah` (form admin dengan `<h3>` + `.field` berlabel), `.filter-bar`, `.table-wrap`. Jarak antarkartu diatur `gap` di `.app-container`.
+- Halaman login: ilustrasi orbit animasi versi terang, warnanya dari `--login-*` di `:root`. Semua gayanya memakai kelas `login-*`/animasi sendiri; **jangan memakai Tailwind** karena reset gayanya mengubah dashboard. Ukuran orbit diatur `--orbit`; di HP tegak posisi ikon dipindah lewat `.ikon-atas/kanan/bawah/kiri`.
 - Setiap input form wajib punya `<label>`.
 - Ikon memakai emoji (🏢 📄 ⏳ ⚠️ ✅ 📊 🗑 📋), konsisten dengan yang ada.
+- Login: cek juga layar pendek (1280×577), HP 360×640, dan HP mendatar (800×360).
 - Responsif: cek di lebar ≥1100px, 800–1100px, dan HP (±390px). Di HP kolom `.col-status` disembunyikan dan tabel aktivitas bisa digeser ke samping.
 - Identitas PLN ditampilkan lewat logo (PLN dan Danantara di header, PLN di halaman login); palet aplikasi tetap netral slate.
 
