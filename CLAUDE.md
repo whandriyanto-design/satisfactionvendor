@@ -36,7 +36,7 @@ Aplikasi web satu halaman (single-page) untuk memantau proses surat survey pasar
 | Bagian | Isi |
 |---|---|
 | `<style>` | Token tema Cloud Dancer & Slate di `:root`, gaya login, header, kartu statistik, form admin, tabel, detail, pagination, breakpoint `1100px` dan `800px` |
-| `#loginPage` | Halaman login: ilustrasi SVG `.login-bg` dan `.login-orbit`, kartu `.login-card` berisi `#loginForm` (email/password, tombol lihat password, `#loginError`) |
+| `#loginPage` | Halaman login: ilustrasi SVG `.login-orbit`, kartu `.login-card` berisi `#loginForm` (email/password, tombol lihat password, `#loginError`) |
 | `#mainApp` | Header (logo, judul, badge peran, Logout, jam), `#statsArea`, `#adminForms`, filter, `#mainTable`, `#pagination` |
 | `SUPABASE CONFIG` | `SUPABASE_URL`, `SUPABASE_ANON_KEY` (kunci *publishable*, memang boleh publik), client dengan sesi di `sessionStorage` |
 | Konstanta | `DURASI_JAM` (batas jam per aktivitas), `aktivitasList` (6 aktivitas), `ITEMS_PER_PAGE`, `JENIS_MAP` |

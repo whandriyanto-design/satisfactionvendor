@@ -29,7 +29,7 @@
             --idle: #475569; --idle-bg: #e8e7e2;
             /* Aksen halaman login (ilustrasi orbit) */
             --login-aqua: #2b8299; --login-aqua-tint: rgba(43, 130, 153, 0.2);
-            --login-sky: #5b93b5;  --login-mist: #93a5b5;
+            --login-sky: #5b93b5;  --login-orang: #3f9fb8;
             --login-gold: #c2901a; --login-gold-tint: rgba(194, 144, 26, 0.2);
             --radius: 14px;
             --tepi: 20px;             /* jarak dashboard ke tepi layar */
@@ -62,7 +62,6 @@
             background: radial-gradient(circle at 50% 45%, var(--surface) 0%, var(--canvas) 55%, var(--line) 130%);
         }
         body:not(.app-mode) { min-height: 100dvh; }
-        .login-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
         .login-stage { position: relative; width: 100%; display: grid; place-items: center; }
         .login-orbit {
             position: absolute; top: 50%; left: 50%; width: var(--orbit); height: var(--orbit);
@@ -156,8 +155,7 @@
         [class^="bar-grow"] { transform-box: fill-box; transform-origin: center bottom; animation: batangNaik 3.6s ease-in-out infinite; }
         .bar-grow-2 { animation-delay: 0.2s; } .bar-grow-3 { animation-delay: 0.4s; } .bar-grow-4 { animation-delay: 0.6s; }
         @keyframes batangNaik { 0%, 100% { transform: scaleY(0.35); } 50%, 75% { transform: scaleY(1); } }
-        .dot-pulse, .node-pulse, .node-pulse-delay { transform-box: fill-box; transform-origin: center; animation: denyut 3.5s ease-in-out infinite alternate; }
-        .dot-pulse { animation-duration: 0.9s; } .node-pulse-delay { animation-delay: -1.7s; }
+        .dot-pulse { transform-box: fill-box; transform-origin: center; animation: denyut 0.9s ease-in-out infinite alternate; }
         @keyframes denyut { from { opacity: 0.45; transform: scale(0.85); } to { opacity: 1; transform: scale(1.2); } }
         @media (prefers-reduced-motion: reduce) {
             .login-page * { animation: none !important; }
@@ -328,108 +326,6 @@
 
 <!-- Halaman Login -->
 <main id="loginPage" class="login-page">
-    <svg class="login-bg" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMid slice" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            <linearGradient id="hexStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="var(--login-aqua)" stop-opacity="0.32" />
-                <stop offset="50%" stop-color="var(--login-aqua)" stop-opacity="0.12" />
-                <stop offset="100%" stop-color="var(--login-sky)" stop-opacity="0.35" />
-            </linearGradient>
-            <linearGradient id="hexFill" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="var(--login-aqua)" stop-opacity="0.06" />
-                <stop offset="100%" stop-color="var(--surface)" stop-opacity="0.0" />
-            </linearGradient>
-
-            <!-- Reusable Hexagon Path for Flowing Lights -->
-            <path id="prismPath1" d="M 1220,110 L 1360,190 L 1360,350 L 1220,430 L 1080,350 L 1080,190 Z" />
-            <path id="prismPath2" d="M 1050,370 L 1190,450 L 1190,610 L 1050,690 L 910,610 L 910,450 Z" />
-            <path id="prismPath3" d="M 1240,560 L 1380,640 L 1380,800 L 1240,880 L 1100,800 L 1100,640 Z" />
-            <path id="prismPath4" d="M 150,150 L 260,213 L 260,340 L 150,403 L 40,340 L 40,213 Z" />
-        </defs>
-
-        <!-- Faint Left Side Geometric Prisms -->
-        <g opacity="0.35">
-            <use href="#prismPath4" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.2" />
-            <polygon points="280,520 380,578 380,694 280,752 180,694 180,578" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1" />
-        </g>
-
-        <!-- Prominent Right Side Hexagonal Prism Grid (Matching Reference Composition) -->
-        <g>
-            <!-- Top Right Prism -->
-            <use href="#prismPath1" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.8" />
-            <!-- Mid Right Prism -->
-            <use href="#prismPath2" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.6" />
-            <!-- Bottom Right Prism -->
-            <use href="#prismPath3" fill="url(#hexFill)" stroke="url(#hexStroke)" stroke-width="1.6" />
-
-            <!-- Inner connecting tech lines -->
-            <line x1="1220" y1="110" x2="1080" y2="350" stroke="var(--login-aqua-tint)" stroke-width="1" />
-            <line x1="1360" y1="190" x2="1190" y2="450" stroke="var(--login-aqua-tint)" stroke-width="1" />
-            <line x1="1190" y1="610" x2="1380" y2="640" stroke="var(--login-aqua-tint)" stroke-width="1" />
-            <line x1="910" y1="450" x2="1080" y2="350" stroke="var(--login-aqua-tint)" stroke-width="1" />
-
-            <!-- Glowing Vertex Nodes -->
-            <circle cx="1220" cy="110" r="4" fill="var(--login-aqua)" class="node-pulse" />
-            <circle cx="1360" cy="190" r="3" fill="var(--login-aqua)" class="node-pulse-delay" />
-            <circle cx="1080" cy="350" r="3.5" fill="var(--login-aqua)" class="node-pulse" />
-            <circle cx="1190" cy="450" r="4.2" fill="var(--login-sky)" class="node-pulse-delay" />
-            <circle cx="1050" cy="690" r="3.5" fill="var(--login-aqua)" class="node-pulse" />
-            <circle cx="1240" cy="560" r="3.8" fill="var(--login-aqua)" class="node-pulse-delay" />
-            <circle cx="1100" cy="800" r="3" fill="var(--login-aqua)" class="node-pulse" />
-
-            <!-- Flowing Glow Icons / Particles along Prism Edges -->
-            <!-- Particle 1 (Hex 1) -->
-            <circle r="4.5" fill="var(--login-aqua)">
-                <animateMotion dur="9s" repeatCount="indefinite">
-                    <mpath href="#prismPath1" />
-                </animateMotion>
-            </circle>
-            <!-- Mini Diamond / Node Icon following Hex 1 -->
-            <g>
-                <polygon points="0,-6 6,0 0,6 -6,0" fill="var(--login-aqua)" opacity="0.85" />
-                <animateMotion dur="9s" begin="4.5s" repeatCount="indefinite" rotate="auto">
-                    <mpath href="#prismPath1" />
-                </animateMotion>
-            </g>
-
-            <!-- Particle 2 (Hex 2) -->
-            <circle r="4" fill="var(--login-sky)">
-                <animateMotion dur="11s" repeatCount="indefinite">
-                    <mpath href="#prismPath2" />
-                </animateMotion>
-            </circle>
-            <!-- Mini Envelope/Flow Icon along Hex 2 -->
-            <g opacity="0.9">
-                <rect x="-7" y="-5" width="14" height="10" rx="2" fill="var(--surface)" stroke="var(--login-aqua)" stroke-width="1.3" />
-                <path d="M -7,-4 L 0,1 L 7,-4" fill="none" stroke="var(--login-aqua)" stroke-width="1.2" />
-                <animateMotion dur="12s" begin="2s" repeatCount="indefinite">
-                    <mpath href="#prismPath2" />
-                </animateMotion>
-            </g>
-
-            <!-- Particle 3 (Hex 3) -->
-            <circle r="4" fill="var(--login-aqua)">
-                <animateMotion dur="10s" begin="1s" repeatCount="indefinite">
-                    <mpath href="#prismPath3" />
-                </animateMotion>
-            </circle>
-            <!-- Mini Lightning/Power Dot along Hex 3 -->
-            <g opacity="0.9">
-                <path d="M 1,-6 L -4,1 L 0,1 L -1,6 L 4,-1 L 0,-1 Z" fill="var(--login-gold)" />
-                <animateMotion dur="13s" begin="3s" repeatCount="indefinite">
-                    <mpath href="#prismPath3" />
-                </animateMotion>
-            </g>
-
-            <!-- Left Faint Flow Dot -->
-            <circle r="3" fill="var(--login-aqua)" opacity="0.65">
-                <animateMotion dur="14s" repeatCount="indefinite">
-                    <mpath href="#prismPath4" />
-                </animateMotion>
-            </circle>
-        </g>
-    </svg>
-
     <div class="login-stage">
         <svg class="login-orbit" aria-hidden="true" viewBox="0 0 900 900" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -447,7 +343,6 @@
 
                 <!-- Outer & Middle Orbit Paths for Flowing Letter/Envelope Icons -->
                 <path id="envelopeOrbitOuter" d="M 450, 450 m -405, 0 a 405,405 0 1,1 810,0 a 405,405 0 1,1 -810,0" />
-                <path id="envelopeOrbitInner" d="M 450, 450 m -262, 0 a 262,262 0 1,0 524,0 a 262,262 0 1,0 -524,0" />
 
                 <!-- Reusable Envelope / Surat Icon -->
                 <g id="suratIcon">
@@ -476,29 +371,7 @@
                         <mpath href="#envelopeOrbitOuter" />
                     </animateMotion>
                 </use>
-                <use href="#suratIcon">
-                    <animateMotion dur="22s" repeatCount="indefinite" begin="-7.3s">
-                        <mpath href="#envelopeOrbitOuter" />
-                    </animateMotion>
-                </use>
-                <use href="#suratIcon">
-                    <animateMotion dur="22s" repeatCount="indefinite" begin="-14.6s">
-                        <mpath href="#envelopeOrbitOuter" />
-                    </animateMotion>
-                </use>
             </g>
-
-            <!-- Small Glowing Flow Dots along Inner Orbit -->
-            <circle r="3.5" fill="var(--login-aqua)">
-                <animateMotion dur="15s" repeatCount="indefinite">
-                    <mpath href="#envelopeOrbitInner" />
-                </animateMotion>
-            </circle>
-            <circle r="3" fill="var(--login-sky)">
-                <animateMotion dur="15s" begin="-7.5s" repeatCount="indefinite">
-                    <mpath href="#envelopeOrbitInner" />
-                </animateMotion>
-            </circle>
 
             <!-- ===================================================== -->
             <!-- TOP ICON (12 o'clock): Person Walking Pushing Trolley -->
@@ -507,33 +380,33 @@
                 <!-- Person Group (Facing Right, Natural Knee Bend) -->
                 <g class="person-bob">
                     <!-- Back Leg (Slightly darker shade for depth) -->
-                    <g class="thigh-right">
+                    <g class="thigh-right" opacity="0.6">
                         <!-- Thigh: Hip (-15,-10) to Knee (-15,10) -->
-                        <line x1="-15" y1="-10" x2="-15" y2="10" stroke="var(--login-mist)" stroke-width="6.5" stroke-linecap="round" />
+                        <line x1="-15" y1="-10" x2="-15" y2="10" stroke="var(--login-orang)" stroke-width="6.5" stroke-linecap="round" />
                         <!-- Shin + Foot rotating at Knee (-15,10) -->
                         <g class="shin-right">
-                            <line x1="-15" y1="10" x2="-15" y2="27" stroke="var(--login-mist)" stroke-width="5.8" stroke-linecap="round" />
-                            <line x1="-15" y1="27" x2="-8" y2="27" stroke="var(--login-mist)" stroke-width="5.2" stroke-linecap="round" />
+                            <line x1="-15" y1="10" x2="-15" y2="27" stroke="var(--login-orang)" stroke-width="5.8" stroke-linecap="round" />
+                            <line x1="-15" y1="27" x2="-8" y2="27" stroke="var(--login-orang)" stroke-width="5.2" stroke-linecap="round" />
                         </g>
                     </g>
 
                     <!-- Front Leg (Brighter foreground) -->
                     <g class="thigh-left">
                         <!-- Thigh: Hip (-15,-10) to Knee (-15,10) -->
-                        <line x1="-15" y1="-10" x2="-15" y2="10" stroke="var(--slate)" stroke-width="6.8" stroke-linecap="round" />
+                        <line x1="-15" y1="-10" x2="-15" y2="10" stroke="var(--login-orang)" stroke-width="6.8" stroke-linecap="round" />
                         <!-- Shin + Foot rotating at Knee (-15,10) -->
                         <g class="shin-left">
-                            <line x1="-15" y1="10" x2="-15" y2="27" stroke="var(--slate)" stroke-width="6" stroke-linecap="round" />
-                            <line x1="-15" y1="27" x2="-8" y2="27" stroke="var(--slate)" stroke-width="5.4" stroke-linecap="round" />
+                            <line x1="-15" y1="10" x2="-15" y2="27" stroke="var(--login-orang)" stroke-width="6" stroke-linecap="round" />
+                            <line x1="-15" y1="27" x2="-8" y2="27" stroke="var(--login-orang)" stroke-width="5.4" stroke-linecap="round" />
                         </g>
                     </g>
 
                     <!-- Torso -->
-                    <path d="M -17,-30 L -15,-10" fill="none" stroke="var(--slate)" stroke-width="11" stroke-linecap="round" />
+                    <path d="M -17,-30 L -15,-10" fill="none" stroke="var(--login-orang)" stroke-width="11" stroke-linecap="round" />
                     <!-- Arm pushing handle -->
-                    <path d="M -15,-25 L -4,-15 L 7,-18" fill="none" stroke="var(--slate)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M -15,-25 L -4,-15 L 7,-18" fill="none" stroke="var(--login-orang)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
                     <!-- Head -->
-                    <circle cx="-13" cy="-43" r="8" fill="var(--slate)" />
+                    <circle cx="-13" cy="-43" r="8" fill="var(--login-orang)" />
                 </g>
 
                 <!-- Trolley & Flowing Boxes -->
